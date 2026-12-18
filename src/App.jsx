@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { RouterProvider, useRouter, match, useQuery } from './lib/router.jsx';
 import { LangProvider, useT } from './lib/i18n.jsx';
 import { DataProvider, AuthProvider, useData } from './lib/data.jsx';
@@ -13,19 +13,30 @@ import Rules from './pages/Rules.jsx';
 import Register from './pages/Register.jsx';
 import DrawPage from './pages/DrawPage.jsx';
 import { SNAPSHOT, asset } from './lib/env.js';
+import { Maximize2 } from './icons.js';
 
 // The shared preview (SNAPSHOT) shows the standalone draw page kept in the artifact's draw/ folder
 // instead of DrawPage. This change was made in the shared copy.
 function SharedDraw({ broadcast }) {
+  const t = useT();
+  const frame = useRef(null);
   const src = asset('draw/index.html') + '?site=1';
   if (broadcast) {
     return <iframe src={src} title="Draw" style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 0, background: '#000' }} />;
   }
+  // The frame is as large as the window allows while staying fully in view, and never smaller than the page width.
+  // Full screen shows the frame alone on the whole screen, without reloading the draw.
+  const fullScreen = () => frame.current?.requestFullscreen?.().catch(() => {});
   return (
-    <div className="wrap-wide" style={{ padding: '20px 0 56px' }}>
-      <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', background: '#000', overflow: 'hidden' }}>
-        <iframe src={src} title="Draw" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+    <div className="shared-draw">
+      <div className="shared-draw-frame" ref={frame}>
+        <iframe src={src} title="Draw" allowFullScreen />
       </div>
+      {document.fullscreenEnabled && (
+        <div className="shared-draw-tools">
+          <button className="btn btn-ghost btn-sm" onClick={fullScreen}><Maximize2 />{t('Full screen')}</button>
+        </div>
+      )}
     </div>
   );
 }

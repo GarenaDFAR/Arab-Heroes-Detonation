@@ -39,6 +39,14 @@
 .socials a { display: inline-grid; place-items: center; width: 32px; height: 34px; color: #eee4d5; transition: color 0.15s; }
 .socials a:hover { color: var(--gold); }
 .socials svg { width: 18px; height: 18px; }
+
+/* ---------- draw tab (view-only site): the draw page in a 16:9 frame ---------- */
+.shared-draw { padding: 20px 16px 40px; }
+.shared-draw-frame { position: relative; margin-inline: auto; aspect-ratio: 16 / 9; background: #000; overflow: hidden;
+  width: min(100%, max(1600px, calc((100vh - var(--header-h) - 80px) * 16 / 9)));
+  width: min(100%, max(1600px, calc((100dvh - var(--header-h) - 80px) * 16 / 9))); }
+.shared-draw-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.shared-draw-tools { display: flex; justify-content: center; margin-top: 16px; }
 .menu-btn { display: none; }
 .mobile-nav { display: none; }
 @media (max-width: 1080px) {
