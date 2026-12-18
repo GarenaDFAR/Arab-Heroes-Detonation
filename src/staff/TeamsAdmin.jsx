@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../lib/i18n.jsx';
-import { useData, teamStats } from '../lib/data.jsx';
+import { useData, useAuth, teamStats } from '../lib/data.jsx';
 import { Link } from '../lib/router.jsx';
 import { api, uploadImage } from '../lib/api.js';
 import { COUNTRIES, countryName } from '../../shared/countries.js';
@@ -8,6 +8,7 @@ import { TeamLogo, Flag } from '../components/brand.jsx';
 import { Modal, Field, Seg, ImageInput, Empty, useAsync, useConfirm, useToast } from '../components/ui.jsx';
 import { RosterEditor } from '../pages/Register.jsx';
 import { useStaffTeams } from './StaffApp.jsx';
+import SheetSyncPanel from './SheetSync.jsx';
 import { fmtStamp } from '../lib/time.js';
 import {
   Plus, Pencil, Check, X, Ban, Trash, Search, Upload, ImagePlus, Users, ExternalLink, RotateCcw, CircleCheck, Alert,
@@ -72,11 +73,14 @@ function TeamEditor({ team, onClose }) {
         <div>
           <div className="label" style={{ marginBottom: 10 }}>{t('Roster')}</div>
           {f.roster.length ? (
-            <RosterEditor roster={f.roster} setRoster={(roster) => set({ roster })} max={settings.maxPlayers} min={settings.minPlayers} />
+            <>
+              <p className="hint" style={{ marginBottom: 6 }}>{t('Game ID and Discord username are visible to staff only.')}</p>
+              <RosterEditor roster={f.roster} setRoster={(roster) => set({ roster })} max={settings.maxPlayers} min={settings.minPlayers} showDiscord />
+            </>
           ) : (
             <div className="spread panel" style={{ padding: 12 }}>
               <span className="hint">{t('No players yet. You can add them later.')}</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ roster: [{ key: Math.random(), ign: '', uid: '', cls: null, photo: null, captain: true, sub: false }] })}><Plus />{t('Add player')}</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ roster: [{ key: Math.random(), ign: '', uid: '', discord: '', cls: null, photo: null, captain: true, sub: false }] })}><Plus />{t('Add player')}</button>
             </div>
           )}
         </div>
@@ -236,6 +240,7 @@ export default function TeamsAdmin() {
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState(null);
   const [bulk, setBulk] = useState(false);
+  const { user } = useAuth();
   const drawing = stages.some((s) => s.draw?.status === 'running');
 
   const counts = useMemo(() => {
@@ -248,7 +253,7 @@ export default function TeamsAdmin() {
     .filter((x) => {
       if (!q.trim()) return true;
       const s = q.trim().toLowerCase();
-      return x.name.toLowerCase().includes(s) || x.tag.toLowerCase().includes(s) || x.roster.some((p) => p.ign.toLowerCase().includes(s)) || (x.ref || '').toLowerCase() === s;
+      return x.name.toLowerCase().includes(s) || x.tag.toLowerCase().includes(s) || x.roster.some((p) => p.ign.toLowerCase().includes(s) || (p.uid || '').includes(s) || (p.discord || '').toLowerCase().includes(s)) || (x.ref || '').toLowerCase() === s;
     })
     .sort((a, b) => ['pending', 'approved', 'disqualified', 'rejected'].indexOf(a.status) - ['pending', 'approved', 'disqualified', 'rejected'].indexOf(b.status) || a.name.localeCompare(b.name));
 
@@ -268,6 +273,7 @@ export default function TeamsAdmin() {
 
   return (
     <div className="stack" style={{ '--gap': '16px' }}>
+      {user?.role === 'admin' && <SheetSyncPanel onSynced={reload} />}
       <div className="kpis">
         <div className="kpi"><span className="k">{t('Approved')}</span><span className="v num" style={{ color: full ? 'var(--ok)' : undefined }}>{counts.approved}/{settings.maxTeams}</span></div>
         <div className="kpi"><span className="k">{t('Waiting for review')}</span><span className="v num" style={{ color: counts.pending ? 'var(--warn)' : undefined }}>{counts.pending}</span></div>
@@ -278,7 +284,7 @@ export default function TeamsAdmin() {
       <div className="spread" style={{ flexWrap: 'wrap' }}>
         <div className="row-wrap">
           <Seg small value={filter} onChange={setFilter} options={['all', 'approved', 'pending', 'disqualified', 'rejected'].map((k) => ({ value: k, label: `${k === 'all' ? t('All') : t(STATUS_LABEL[k])} · ${counts[k]}` }))} />
-          <div className="search" style={{ width: 220 }}><Search /><input className="input input-sm" placeholder={t('Search teams or players')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="search" style={{ width: 220 }}><Search /><input className="input input-sm" placeholder={t('Search teams, players, Game ID or Discord')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
         </div>
         <div className="row-wrap">
           <button className="btn btn-ghost btn-sm" onClick={() => setBulk(true)} disabled={drawing}><Upload />{t('Import logos')}</button>

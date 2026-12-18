@@ -164,3 +164,44 @@
 @media (max-width: 1000px) { .md-split { grid-template-columns: 1fr; } }
 .md-preview { padding: 18px 20px; max-height: 620px; overflow: auto; background: var(--panel); border: 1px solid var(--line-2); }
 .code-area { font-family: ui-monospace, Consolas, monospace; font-size: 13px; min-height: 420px; }
+
+/* ---------- spreadsheet sync (admins, Teams page) ---------- */
+.sync-panel { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+.sync-head { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.sync-ico { width: 42px; height: 42px; flex: none; display: grid; place-items: center; background: rgba(108, 197, 138, 0.1); color: var(--ok); border: 1px solid rgba(108, 197, 138, 0.3); }
+.sync-ico svg { width: 22px; height: 22px; }
+.sync-title { font-size: 19px; margin: 2px 0 4px; }
+.sync-btn { flex: none; }
+.link-inline { color: var(--gold); display: inline-flex; align-items: center; gap: 4px; }
+.link-inline:hover { color: var(--gold-hi); }
+.mono-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; background: #0d0b09; border: 1px solid var(--line-2); color: var(--text-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: start; }
+.mono-chip:hover { border-color: var(--line-3); color: var(--text); }
+.sync-progress { position: relative; overflow: hidden; padding: 12px 14px; border: 1px solid var(--line-2); background: rgba(226, 196, 143, 0.04); font-size: 13.5px; color: var(--text-2); }
+.sync-progress span { position: absolute; inset: auto 0 0 0; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); animation: sync-bar 1.2s linear infinite; }
+@keyframes sync-bar { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.sync-result { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.sync-result.ok { color: var(--ok); }
+.sync-result.ok .dim { color: var(--text-3); }
+.sync-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.sync-stat { padding: 10px 12px; background: #0d0b09; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sync-stat .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-3); }
+[dir='rtl'] .sync-stat .k { letter-spacing: 0; font-size: 12px; }
+.sync-stat .v { font-size: 22px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.sync-stat:last-child .v { font-size: 15px; padding-top: 5px; }
+.sync-warn { border: 1px solid rgba(240, 179, 90, 0.35); background: rgba(240, 179, 90, 0.06); color: var(--warn); font-size: 13px; }
+.sync-warn summary { cursor: pointer; padding: 10px 12px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.sync-warn ul { margin: 0; padding: 0 14px 12px 34px; display: flex; flex-direction: column; gap: 6px; color: var(--text-2); }
+[dir='rtl'] .sync-warn ul { padding: 0 34px 12px 14px; }
+@media (max-width: 640px) { .sync-btn { width: 100%; } .sync-panel { padding: 16px; } }
+/* Staff roster rows (with Discord): name and flags on the first line, Game ID, Discord and class below. */
+.player-row.has-discord { grid-template-columns: 52px minmax(0, 1.3fr) minmax(0, 1fr) 140px; grid-template-areas: 'ph nm nm fl' 'ph id dc cl'; row-gap: 8px; }
+.player-row.has-discord > :nth-child(1) { grid-area: ph; align-self: center; }
+.player-row.has-discord > :nth-child(2) { grid-area: nm; }
+.player-row.has-discord > :nth-child(3) { grid-area: id; }
+.player-row.has-discord > :nth-child(4) { grid-area: dc; }
+.player-row.has-discord > :nth-child(5) { grid-area: cl; }
+.player-row.has-discord > :nth-child(6) { grid-area: fl; justify-content: flex-end; }
+@media (max-width: 520px) {
+  .player-row.has-discord { grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'ph nm nm' 'ph fl fl' 'ph id dc' 'ph cl cl'; }
+  .player-row.has-discord > :nth-child(6) { justify-content: flex-start; }
+}

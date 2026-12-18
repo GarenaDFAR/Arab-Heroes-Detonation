@@ -11,16 +11,17 @@ import { Plus, Trash, Crown, CircleCheck, Lock } from '../icons.js';
 const newPlayer = (i) => ({ key: Math.random(), ign: '', uid: '', cls: ['assault', 'support', 'engineer', 'recon', 'assault'][i % 5], photo: null, captain: i === 0, sub: i >= 5 });
 
 /** Roster editor shared by registration and the staff team editor. */
-export function RosterEditor({ roster, setRoster, max, min, showUid = true }) {
+export function RosterEditor({ roster, setRoster, max, min, showUid = true, showDiscord = false }) {
   const { t } = useLang();
   const upd = (i, patch) => setRoster(roster.map((p, k) => (k === i ? { ...p, ...patch } : patch.captain ? { ...p, captain: false } : p)));
   return (
     <div>
       {roster.map((p, i) => (
-        <div key={p.key || p.id} className="player-row">
+        <div key={p.key || p.id} className={`player-row${showDiscord ? ' has-discord' : ''}`}>
           <ImageInput value={p.photo} onChange={(photo) => upd(i, { photo })} size={52} fit="cover" px={400} round label={t('Player photo')} />
           <input className="input" placeholder={t('In-game name')} value={p.ign} onChange={(e) => upd(i, { ign: e.target.value })} maxLength={24} aria-label={t('In-game name')} />
           {showUid ? <input className="input" placeholder={t('Delta Force UID')} value={p.uid || ''} onChange={(e) => upd(i, { uid: e.target.value })} maxLength={24} aria-label={t('Delta Force UID')} /> : <span />}
+          {showDiscord && <input className="input" placeholder={t('Discord username')} value={p.discord || ''} onChange={(e) => upd(i, { discord: e.target.value })} maxLength={40} aria-label={t('Discord username')} dir="ltr" />}
           <select className="select" value={p.cls || ''} onChange={(e) => upd(i, { cls: e.target.value || null })} aria-label={t('Main class')}>
             <option value="">{t('Main class')}</option>
             {Object.keys(CLASS_LABEL).map((k) => <option key={k} value={k}>{t(CLASS_LABEL[k])}</option>)}

@@ -104,7 +104,49 @@ All data lives in one folder: the database plus uploaded images. **It must be on
 | `TRUST_PROXY` | Set to `1` when the site sits behind a proxy or load balancer (Railway, Render, Nginx, Cloudflare). It keeps rate limits and secure cookies working. |
 | `SETUP_CODE` | Optional. Fixes the first-admin setup code instead of reading it from the logs. Remove it after you create the admin. |
 
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | The Google service account key (the whole JSON file's contents) used to read the tournament spreadsheet. See section 4a. Or use `GOOGLE_SERVICE_ACCOUNT_FILE` with a path to the file. |
+| `SHEET_ID` | The spreadsheet to read teams from: the long ID in its address, `docs.google.com/spreadsheets/d/<SHEET_ID>/edit`. Kept on the server, not in this public repository. |
+| `SHEET_TAB` | Optional. The tab with the team blocks. Default: `Tournament Teams`. |
+| `SEED_FROM_STATIC` | Optional. On the very first start, the server copies the teams, logos, map images, settings and bracket from `static-site/state.json` into the empty database. Set to `0` to start empty instead. |
+
 Use HTTPS in production. Railway and Render provide it automatically.
+
+### 4a. Step by step: Render + Google Sheets
+
+**1. Let the server read the spreadsheet (Google Cloud, free)**
+
+1. Open <https://console.cloud.google.com>, create a project (any name), then open **APIs & Services → Library**, search **Google Sheets API** and press **Enable**.
+2. Open **IAM & Admin → Service accounts → Create service account**. Any name, no roles needed. Press **Done**.
+3. Open the new service account → **Keys → Add key → Create new key → JSON**. A `.json` file downloads. Keep it private: it is a password.
+4. Copy the service account's email address (it ends in `iam.gserviceaccount.com`). In the spreadsheet, press **Share**, paste that address, choose **Viewer**, and share.
+
+**2. Put the site online (Render, about 7 USD a month for the server plus disk)**
+
+1. On <https://render.com>, sign in with GitHub and choose **New → Blueprint**, then this repository. Render reads `render.yaml`.
+2. When it asks for the secret values:
+   - `SETUP_CODE`: any code you make up, for example `HEROES-2026-X7`.
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`: open the downloaded `.json` file in a text editor and paste everything in it.
+   - `SHEET_ID`: the long ID in the spreadsheet's address, between `/d/` and `/edit`.
+3. Press **Apply**. The first build takes a few minutes. On its first start the server copies everything the GitHub Pages site shows (teams, logos, maps, bracket) into its own database.
+
+**3. Create the admins**
+
+1. Open `https://<your-site>.onrender.com/staff`, enter the setup code, and choose your admin username and password.
+2. In **Staff → Staff accounts**, add the other administrators (role **Admin**). Moderators can edit teams and logos but cannot refresh from the spreadsheet or change site settings.
+3. Delete `SETUP_CODE` in Render (**Environment**) once the first admin exists.
+
+**4. Refresh from the spreadsheet**
+
+Open **Staff → Teams** and press **Refresh Data from tournament spreadsheet**. The result shows how many teams and players were updated, added or removed, plus anything in the spreadsheet that needs fixing (duplicate Game IDs, phone numbers in the Discord column, and so on). Every open public page updates by itself a moment later.
+
+How a refresh works:
+- Players are matched by **Game ID** first, then by name, so a player keeps their record (and photo) when they change name or team. Nothing is duplicated.
+- Players no longer in the spreadsheet are removed from their team's roster. A team no longer in the spreadsheet is hidden from the site, unless it is in a stage that has started: then it is kept and a note says so. If a refresh would remove more than half of the teams, it asks for confirmation first.
+- Team names on the site are kept (for example "SAO" for "GF(SAO)"). New teams are added with the name from the spreadsheet; add their logo on the Teams page.
+- Game IDs and Discord usernames are shown to staff only, never on the public site.
+- The refresh is refused while the live draw is running.
+
+**The GitHub Pages copy** keeps working but does not change when you refresh: it only shows `static-site/state.json`. Once the Render site is live, share its address instead, and you can turn GitHub Pages off in **Settings → Pages**.
 
 ### View-only copy on GitHub Pages
 
@@ -129,6 +171,7 @@ To let a friend push changes, add them in **Settings → Collaborators**.
 | Path | What's inside |
 | --- | --- |
 | `server/` | Express server: API, sign-in, live updates, draw, demo data |
+| `server/sheets.js` | Reads the Tournament Teams tab and works out each refresh. Tests: `npm run test:sheets` |
 | `shared/engine.js` | Bracket engine: single and double elimination, groups, Swiss, standings, tiebreakers. Tests: `npm run test:engine` |
 | `src/pages/` | Public pages |
 | `src/staff/` | Staff area (moderators and admins) |

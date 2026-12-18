@@ -22,6 +22,9 @@ import {
 } from '../shared/engine.js';
 import { DEFAULT_SETTINGS, SETTINGS_KEYS, CONTENT_KEYS, CLASSES } from './defaults.js';
 import { COUNTRY_CODES } from '../shared/countries.js';
+import { saveImage } from './images.js';
+import { seedFromStatic } from './seed.js';
+import { fetchSheetValues, parseTeamsSheet, planSync, sheetConfig, SheetError } from './sheets.js';
 
 const DEV = process.argv.includes('--dev');
 const PORT = Number(process.env.PORT) || 3000;
@@ -81,23 +84,6 @@ const isUpload = (u) => u == null || u === '' || /^\/uploads\/[a-f0-9-]{36}\.(pn
 const isUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:'; } catch { return false; } };
 const teamName = (id) => (id === BYE ? 'BYE' : getTeam(id)?.name || 'TBD');
 
-function saveImage(dataUrl) {
-  const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
-  if (!m) throw new HttpError(400, 'Upload a PNG, JPG or WEBP image');
-  const buf = Buffer.from(m[2], 'base64');
-  if (buf.length > 2.5 * 1024 * 1024) throw new HttpError(413, 'Image is too large (max 2.5 MB)');
-  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
-  const sig = {
-    png: () => buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-    jpg: () => buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff,
-    webp: () => buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP',
-  };
-  if (!sig[ext]()) throw new HttpError(400, 'That file is not a valid image');
-  const name = `${crypto.randomUUID()}.${ext}`;
-  fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
-  return `/uploads/${name}`;
-}
-
 /** Validate a team payload from the staff editor or the public registration form. */
 function cleanTeam(input, { isPublic, existingId }) {
   const s = getSettings();
@@ -121,7 +107,7 @@ function cleanTeam(input, { isPublic, existingId }) {
     if (!isUpload(p.photo)) throw new HttpError(400, 'Invalid player photo');
     roster.push({
       id: /^[a-z0-9]{6,16}$/.test(p.id || '') ? p.id : crypto.randomBytes(5).toString('hex'),
-      ign, uid: str(p.uid, 24), cls: CLASSES.includes(p.cls) ? p.cls : null,
+      ign, uid: str(p.uid, 24), discord: str(p.discord, 40), cls: CLASSES.includes(p.cls) ? p.cls : null,
       photo: p.photo || null, captain: !!p.captain, sub: !!p.sub,
     });
   }
@@ -663,6 +649,64 @@ app.post('/api/admin/reset', requireAdmin, wrap((req) => {
   return { ok: true };
 }));
 
+// =====================================================================
+// Admin: Google Sheets sync (Tournament Teams tab → teams and rosters)
+// =====================================================================
+app.get('/api/admin/sheet-sync', requireAdmin, wrap(() => ({ config: sheetConfig(), last: kvGet('sheetSync', null) })));
+
+let syncing = false;
+app.post('/api/admin/sheet-sync', requireAdmin, async (req, res, next) => {
+  if (syncing) return res.status(409).json({ error: 'A refresh is already running. Wait for it to finish.' });
+  syncing = true;
+  const at = now();
+  const fail = (status, message, extra = {}) => {
+    const last = { ok: false, at, by: req.user.username, error: message };
+    kvSet('sheetSync', last);
+    audit(actor(req), 'sheet.sync.failed', message);
+    res.status(status).json({ error: message, last, ...extra });
+  };
+  try {
+    assertNoRunningDraw();
+    const values = await fetchSheetValues();
+    const parsed = parseTeamsSheet(values);
+    if (!parsed.teams.length) return fail(422, 'No teams were found in the Tournament Teams tab. Check that the tab still has the “User Type / Game ID / Player Name / Discord Username” blocks. Nothing was changed.');
+    const current = getTeams();
+    const locked = new Set(getStages().filter((st) => st.status !== 'setup').flatMap((st) => st.seeding));
+    const plan = planSync({ current, sheet: parsed.teams, links: kvGet('sheetTeamLinks', {}), lockedTeamIds: locked });
+    const active = current.filter((x) => ['approved', 'pending'].includes(x.status)).length;
+    if (plan.summary.teamsRemoved > 0 && plan.summary.teamsRemoved * 2 > active && !req.body?.confirmRemovals) {
+      syncing = false;
+      return res.status(409).json({
+        error: `This refresh would remove ${plan.summary.teamsRemoved} of ${active} teams because they are not in the spreadsheet. Nothing was changed.`,
+        needsConfirm: true, summary: plan.summary,
+      });
+    }
+    tx(() => {
+      for (const u of plan.updates) updateTeam(u.id, { ...getTeam(u.id), roster: u.roster, status: u.status });
+      for (const c of plan.creates) {
+        const id = insertTeam({ name: c.name, tag: c.tag, roster: c.roster, status: 'approved', notes: 'Added from the tournament spreadsheet' });
+        plan.links[c.key] = id;
+      }
+      kvSet('sheetTeamLinks', plan.links);
+    });
+    syncStages();
+    const warnings = [...parsed.warnings, ...plan.warnings];
+    const last = { ok: true, at, by: req.user.username, ...plan.summary, warnings };
+    kvSet('sheetSync', last);
+    const s = plan.summary;
+    audit(actor(req), 'sheet.sync', `${s.teamsUpdated} teams updated, ${s.teamsAdded} added, ${s.teamsRemoved} removed; players ${s.playersAdded} added, ${s.playersUpdated} updated, ${s.playersRemoved} removed`);
+    changed();
+    res.json({ last });
+  } catch (e) {
+    if (e instanceof SheetError) return fail(502, e.message);
+    if (e instanceof HttpError) return fail(e.status, e.message);
+    console.error(e);
+    return fail(500, 'The refresh failed because of an error on the server. Nothing was changed.');
+  } finally {
+    syncing = false;
+  }
+});
+
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---------- errors ----------
@@ -689,6 +733,8 @@ if (DEV) {
   app.get('/{*path}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
+const seeded = seedFromStatic();
+if (seeded) console.log(`  First start: copied ${seeded} from static-site/state.json into the database.`);
 syncStages();
 app.listen(PORT, () => {
   console.log(`\n  Tournament site running at http://localhost:${PORT}  ${DEV ? '(dev mode)' : ''}`);

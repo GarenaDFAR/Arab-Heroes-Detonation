@@ -11,7 +11,8 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "demo": "node --disable-warning=ExperimentalWarning server/demo.js",
     "preview:demo": "node --disable-warning=ExperimentalWarning server/preview.js",
-    "test:engine": "node shared/engine.test.js"
+    "test:engine": "node shared/engine.test.js",
+    "test:sheets": "node server/sheets.test.js"
   },
   "engines": {
     "node": ">=22.13"

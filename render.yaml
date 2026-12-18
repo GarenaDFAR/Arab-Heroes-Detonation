@@ -1,0 +1,27 @@
+# Render blueprint for the full site (public pages + admin login + spreadsheet sync).
+# On render.com: New → Blueprint → pick this repository. Fill in the three secret values when asked.
+services:
+  - type: web
+    name: arab-heroes-detonation
+    runtime: node
+    plan: starter            # a persistent disk needs a paid plan
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/state
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SETUP_CODE              # a code you choose; used once to create the first admin
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON   # paste the whole service account key file here
+        sync: false
+      - key: SHEET_ID                      # the long ID in the spreadsheet's address: docs.google.com/spreadsheets/d/<SHEET_ID>/edit
+        sync: false

@@ -1,0 +1,114 @@
+// Tests for the Tournament Teams sheet reader and the sync plan. Run: npm run test:sheets
+// Made-up data in the same layout as the real tab (two team blocks side by side, names above the header).
+import assert from 'node:assert/strict';
+import { parseTeamsSheet, planSync } from './sheets.js';
+
+const HEAD = ['User Type', 'Game ID', 'Player Name', 'Discord Username', '', 'User Type', 'Game ID', 'Player Name', 'Discord Username'];
+const SLOTS = ['Leader ID', 'Player ID 1', 'Player ID 2', 'Player ID 3', 'Player ID 4', 'Substitute Player 1', 'Substitute Player 2'];
+function band(left, right, { nameRow = 'same', whatsapp = false } = {}) {
+  const rows = [];
+  if (nameRow === 'same') rows.push(['', 'TRUE', '', '', '', 'TRUE'], ['', left.name, '', '', '', right.name]);
+  else rows.push(['', '', '', '', '', 'TRUE'], ['', 'FALSE', '', '', '', right.name], ['', left.name]); // left name lower, like WF
+  if (whatsapp) rows.push(['', 'WhatsApp ']);
+  rows.push(HEAD);
+  SLOTS.forEach((s, i) => {
+    const l = left.players[i] || [];
+    const r = right.players[i] || [];
+    rows.push([s, l[0] || '', l[1] || '', l[2] || '', '', s, r[0] || '', r[1] || '', r[2] || '']);
+  });
+  rows.push([]);
+  return rows;
+}
+const team = (name, n, prefix, extra = []) => ({ name, players: [...Array.from({ length: n }, (_, i) => [`${prefix}${i}000000000`, `${name} P${i}`, `${name.toLowerCase().replace(/\W/g, '')}_${i}`]), ...extra] });
+
+const values = [
+  [], [],
+  ...band(team('GF(ALPHA)', 7, '11'), team('BRAVO', 5, '22')),
+  ...band(team('Charlie', 6, '33'), team('DELTAヶ', 7, '44'), { nameRow: 'lower', whatsapp: false }),
+  ...band(
+    { name: 'ECHO', players: [['55000000001', 'ECHO Lead', '‪+90 545 373 08 33‬'], ['55000000002', 'ECHO Two', 'x_i_o/+964 774 949 3337'], ['110000000000', 'Moved Guy', '@moved']] },
+    { name: 'FOX', players: [['66000000001', 'FOX One', 'fox1'], ['66000000001', 'FOX Dup', 'fox1']] },
+    { whatsapp: true },
+  ),
+  ['', 'FALSE', '', '', '', 'FALSE'], [], [], HEAD, ...SLOTS.map((s) => [s, '', '', '', '', s]),
+];
+
+// ---------------------------------------------------------------- parsing
+const parsed = parseTeamsSheet(values);
+assert.deepEqual(parsed.teams.map((t) => t.name), ['GF(ALPHA)', 'BRAVO', 'Charlie', 'DELTAヶ', 'ECHO', 'FOX']);
+assert.equal(parsed.teams[0].players.length, 7);
+assert.equal(parsed.teams[1].players.length, 5, 'empty slots are skipped');
+assert.ok(parsed.teams[0].players[0].captain && !parsed.teams[0].players[0].sub);
+assert.ok(parsed.teams[0].players[5].sub && parsed.teams[0].players[6].sub);
+const echo = parsed.teams[4];
+assert.equal(echo.players[0].discord, '', 'a phone number alone is dropped');
+assert.equal(echo.players[1].discord, 'x_i_o', 'the username part is kept, the phone number dropped');
+assert.equal(echo.players[2].discord, 'moved', 'a leading @ is removed');
+assert.ok(parsed.warnings.some((w) => /phone number/.test(w)));
+assert.ok(parsed.warnings.some((w) => /Game ID 66000000001 is used twice/.test(w)));
+assert.ok(parsed.warnings.some((w) => /Game ID 110000000000 is used twice/.test(w)), 'the same Game ID in two teams is reported');
+assert.ok(parsed.warnings.some((w) => /Discord username “fox1” is used twice/.test(w)));
+assert.ok(!JSON.stringify(parsed.teams).includes('+90'), 'no phone number survives');
+
+// ---------------------------------------------------------------- first sync against the site's teams
+let nextId = 0;
+const newId = () => `p${String(++nextId).padStart(5, '0')}`;
+const site = [
+  { id: 1, name: 'ALPHA', status: 'approved', roster: parsed.teams[0].players.map((p, i) => ({ id: `a${i}xxxxx`, ign: p.ign, photo: i === 0 ? '/uploads/x.webp' : null, cls: null, captain: i === 0, sub: i >= 5 })) },
+  { id: 2, name: 'BRAVO', status: 'approved', roster: [{ id: 'b0xxxxx', ign: 'BRAVO P0', captain: true, sub: false }, { id: 'b9xxxxx', ign: 'BRAVO Old', captain: false, sub: false }] },
+  { id: 3, name: 'CHARLIE', status: 'approved', roster: [] },
+  { id: 4, name: 'DELTA', status: 'approved', roster: [] },
+  { id: 5, name: 'GONE', status: 'approved', roster: [{ id: 'g0xxxxx', ign: 'Gone P0', captain: true, sub: false }] },
+  { id: 6, name: 'LOCKED', status: 'approved', roster: [] },
+  { id: 7, name: 'FOX', status: 'rejected', roster: [] },
+];
+// Drop the "Moved Guy" duplicate for this pass so ALPHA P0 keeps its Game ID match in ALPHA.
+const sheet1 = parsed.teams.map((t) => ({ ...t, players: t.players.filter((p) => p.ign !== 'Moved Guy') }));
+const plan = planSync({ current: site, sheet: sheet1, lockedTeamIds: new Set([6]), newId });
+const upd = (id) => plan.updates.find((u) => u.id === id);
+assert.equal(plan.creates.length, 1);
+assert.equal(plan.creates[0].name, 'ECHO');
+assert.equal(plan.creates[0].tag, 'ECHO');
+assert.equal(upd(1).roster[0].id, 'a0xxxxx', 'GF(ALPHA) matches ALPHA and keeps player ids');
+assert.equal(upd(1).roster[0].photo, '/uploads/x.webp', 'photos are kept');
+assert.equal(upd(1).roster[0].uid, '110000000000');
+assert.equal(upd(2).roster.length, 5);
+assert.ok(!upd(2).roster.some((p) => p.ign === 'BRAVO Old'), 'a player no longer in the sheet is removed');
+assert.equal(upd(4).roster.length, 7, 'DELTAヶ matches DELTA');
+assert.equal(upd(5).status, 'rejected', 'a team missing from the sheet is removed from the site');
+assert.equal(upd(6), undefined, 'a team in a started stage is kept');
+assert.ok(plan.warnings.some((w) => /LOCKED/.test(w)));
+assert.equal(upd(7).status, 'approved', 'a rejected team that is back in the sheet returns');
+assert.deepEqual(upd(7).roster.map((p) => p.ign), ['FOX One', 'FOX Dup']);
+assert.equal(plan.summary.teamsAdded, 1);
+assert.equal(plan.summary.teamsRemoved, 1);
+assert.equal(plan.summary.playersRemoved, 2, 'BRAVO Old and the GONE player');
+
+// ---------------------------------------------------------------- the same sheet again changes nothing
+const after = site.map((t) => { const u = upd(t.id); return u ? { ...t, roster: u.roster, status: u.status } : t; });
+after.push({ id: 8, ...plan.creates[0], status: 'approved' });
+const links = { ...plan.links, echo: 8 };
+const again = planSync({ current: after, sheet: sheet1, links, lockedTeamIds: new Set([6]), newId });
+assert.equal(again.updates.length, 0, JSON.stringify(again.updates.map((u) => u.id)));
+assert.equal(again.creates.length, 0);
+assert.deepEqual({ ...again.summary, teamsInSheet: 0 }, { teamsInSheet: 0, teamsUpdated: 0, teamsAdded: 0, teamsRemoved: 0, playersAdded: 0, playersUpdated: 0, playersRemoved: 0, playersMoved: 0 });
+
+// ---------------------------------------------------------------- a player changes teams (found by Game ID)
+const sheet2 = sheet1.map((t) => {
+  if (t.name === 'GF(ALPHA)') return { ...t, players: t.players.filter((p) => p.gameId !== '110000000000') };
+  if (t.name === 'ECHO') return { ...t, players: [...t.players, { ...sheet1[0].players[0], ign: 'Renamed Lead', captain: false, sub: true }] };
+  return t;
+});
+const moved = planSync({ current: after, sheet: sheet2, links, lockedTeamIds: new Set([6]), newId });
+const echoRoster = moved.updates.find((u) => u.id === 8).roster;
+const mover = echoRoster.find((p) => p.uid === '110000000000');
+assert.equal(mover.id, 'a0xxxxx', 'same player record, now in ECHO');
+assert.equal(mover.ign, 'Renamed Lead');
+assert.equal(mover.photo, '/uploads/x.webp');
+assert.ok(!moved.updates.find((u) => u.id === 1).roster.some((p) => p.id === 'a0xxxxx'));
+assert.ok(moved.updates.find((u) => u.id === 1).roster.some((p) => p.captain), 'ALPHA still has a captain');
+assert.equal(moved.summary.playersMoved, 1);
+assert.equal(moved.summary.playersAdded, 0, 'no duplicate player is created');
+assert.equal(moved.summary.playersRemoved, 0);
+
+console.log('sheets.test.js: all checks passed');
