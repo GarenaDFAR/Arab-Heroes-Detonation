@@ -1,0 +1,7 @@
+{
+  "requestId": "rmxt6o0lfagy0",
+  "by": "dfmena1",
+  "at": "2026-12-18T16:09:34.563Z",
+  "ok": false,
+  "error": "Google Sheets is not connected yet. Add the GOOGLE_SERVICE_ACCOUNT_JSON secret to the repository (Settings → Secrets and variables → Actions)."
+}
