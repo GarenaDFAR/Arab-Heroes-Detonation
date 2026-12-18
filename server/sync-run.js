@@ -17,10 +17,15 @@ export function syncTeamsFromValues(values, { confirmRemovals = false, hashId = 
   if (!parsed.teams.length) {
     throw new HttpError(422, 'No teams were found in the Tournament Teams tab. Check that the tab still has the “User Type / Game ID / Player Name / Discord Username” blocks. Nothing was changed.');
   }
+  // A withdrawn team is skipped by its name, also with a note after it ("LND ( Withrawed )"), and any team whose name
+  // in the sheet says it withdrew is skipped too.
   const out = new Set(withdrawn.map(normFull));
-  const skipped = parsed.teams.filter((t) => out.has(normFull(t.name))).map((t) => t.name);
-  for (const n of skipped) parsed.warnings.push(`${n} is marked as withdrawn, so it was skipped (sheet-sync/withdrawn.json).`);
-  const sheet = parsed.teams.filter((t) => !out.has(normFull(t.name))).map((t) => ({ ...t, players: t.players.map((p) => ({ ...p, gameId: p.gameId ? hashId(p.gameId) : '', discord: keepDiscord ? p.discord : '' })) }));
+  const base = (n) => normFull(String(n).replace(/\([^)]*\)/g, ' '));
+  const saysWithdrawn = (n) => /with\s*d?\s*raw|withdrew|retir|انسحب|منسحب/i.test(n);
+  const isOut = (n) => out.has(normFull(n)) || out.has(base(n)) || saysWithdrawn(n);
+  const skipped = parsed.teams.filter((t) => isOut(t.name)).map((t) => t.name);
+  for (const n of skipped) parsed.warnings.push(`${n} is marked as withdrawn, so it was skipped.`);
+  const sheet = parsed.teams.filter((t) => !isOut(t.name)).map((t) => ({ ...t, players: t.players.map((p) => ({ ...p, gameId: p.gameId ? hashId(p.gameId) : '', discord: keepDiscord ? p.discord : '' })) }));
   const current = getTeams();
   const locked = new Set(getStages().filter((st) => st.status !== 'setup').flatMap((st) => st.seeding));
   const plan = planSync({ current, sheet, links: kvGet('sheetTeamLinks', {}), lockedTeamIds: locked });
