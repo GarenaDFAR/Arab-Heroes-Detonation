@@ -2,21 +2,25 @@
 // bring the brackets in line. Used by the server's admin route and by the GitHub Actions job (scripts/sheet-sync.js).
 import { tx, now, kvGet, kvSet, getTeams, getTeam, insertTeam, updateTeam, getStages } from './db.js';
 import { HttpError, syncStages, assertNoRunningDraw } from './tournament.js';
-import { parseTeamsSheet, planSync } from './sheets.js';
+import { parseTeamsSheet, planSync, normFull } from './sheets.js';
 
 /**
  * values: raw rows of the tab. hashId: how Game IDs are kept (the GitHub copy stores a keyed hash, never the ID).
  * keepDiscord: false for the public GitHub copy, which never stores Discord usernames.
+ * withdrawn: team names that left the tournament; they are skipped even while they are still in the sheet.
  * Throws HttpError (422 no teams, 409 running draw, 409 { needsConfirm, summary } for a large removal).
  * Returns the result record ({ ok: true, at, by, counts…, warnings }).
  */
-export function syncTeamsFromValues(values, { confirmRemovals = false, hashId = (x) => x, keepDiscord = true, by = null } = {}) {
+export function syncTeamsFromValues(values, { confirmRemovals = false, hashId = (x) => x, keepDiscord = true, by = null, withdrawn = [] } = {}) {
   assertNoRunningDraw();
   const parsed = parseTeamsSheet(values);
   if (!parsed.teams.length) {
     throw new HttpError(422, 'No teams were found in the Tournament Teams tab. Check that the tab still has the “User Type / Game ID / Player Name / Discord Username” blocks. Nothing was changed.');
   }
-  const sheet = parsed.teams.map((t) => ({ ...t, players: t.players.map((p) => ({ ...p, gameId: p.gameId ? hashId(p.gameId) : '', discord: keepDiscord ? p.discord : '' })) }));
+  const out = new Set(withdrawn.map(normFull));
+  const skipped = parsed.teams.filter((t) => out.has(normFull(t.name))).map((t) => t.name);
+  for (const n of skipped) parsed.warnings.push(`${n} is marked as withdrawn, so it was skipped (sheet-sync/withdrawn.json).`);
+  const sheet = parsed.teams.filter((t) => !out.has(normFull(t.name))).map((t) => ({ ...t, players: t.players.map((p) => ({ ...p, gameId: p.gameId ? hashId(p.gameId) : '', discord: keepDiscord ? p.discord : '' })) }));
   const current = getTeams();
   const locked = new Set(getStages().filter((st) => st.status !== 'setup').flatMap((st) => st.seeding));
   const plan = planSync({ current, sheet, links: kvGet('sheetTeamLinks', {}), lockedTeamIds: locked });

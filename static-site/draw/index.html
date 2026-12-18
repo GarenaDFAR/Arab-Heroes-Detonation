@@ -190,7 +190,7 @@ pre{margin-top:14px;max-height:300px;overflow:auto;background:#0b0907;border:1px
 
 <script>
 {
-const TEAMS=[["gf","SAO"],["rkg","RKG"],["ic","IC (GST)"],["mms","MMS"],["kod","KOD"],["no","NO"],["istf","ISTF"],["rg","RG"],["sr","SR"],["knz","KnZ"],["sn","SN"],["sa","SA"],["mvz","MVZ"],["iq","IQ"],["wf","WF"],["isfc","ISFC"],["kgb","KGB"],["cnt","CNT"],["pht","PHT"],["gfa","GFA"],["kodl","KODL"],["lnd","LND"]].map(([k,n])=>({k,n,src:`logos/${k}.webp`}));
+const TEAMS=[["gf","SAO"],["rkg","RKG"],["ic","IC (GST)"],["mms","MMS"],["kod","KOD"],["no","NO"],["istf","ISTF"],["rg","RG"],["sr","SR"],["knz","KnZ"],["sn","SN"],["sa","SA"],["mvz","MVZ"],["iq","IQ"],["wf","WF"],["isfc","ISFC"],["kgb","KGB"],["cnt","CNT"],["pht","PHT"],["gfa","GFA"],["kodl","KODL"]].map(([k,n])=>({k,n,src:`logos/${k}.webp`}));
 const T=Object.fromEntries(TEAMS.map(t=>[t.k,t]));
 let KEY="ahd-draw-v1";const DOC="live/draw",SKEY=new URLSearchParams(location.search).has("test")?"ahd-site-draw-test-v1":"ahd-site-draw-v1";
 const D={p:["DEC 19","19 ديسمبر"],r:["DEC 20","20 ديسمبر"],q:["DEC 21","21 ديسمبر"],s:["DEC 22","22 ديسمبر"],f:["DEC 23","23 ديسمبر"]};

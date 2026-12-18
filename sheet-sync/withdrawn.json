@@ -1,0 +1,6 @@
+{
+  "note": "Teams that left the tournament. A spreadsheet refresh skips them even while they are still in the sheet. Add or remove names here.",
+  "teams": [
+    "LND"
+  ]
+}

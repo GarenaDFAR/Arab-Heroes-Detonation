@@ -18,6 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATE = path.join(ROOT, 'static-site', 'state.json');
 const KEYS = path.join(ROOT, 'sheet-sync', 'players.json');
 const STATUS = path.join(ROOT, 'sheet-sync', 'status.json');
+const WITHDRAWN = path.join(ROOT, 'sheet-sync', 'withdrawn.json'); // teams that left: never added back by a refresh
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sheet-sync-'));
 process.env.SEED_FROM_STATIC = '1';
 
@@ -52,7 +53,8 @@ try {
   let last = null;
   try {
     const values = await fetchSheetValues();
-    last = syncTeamsFromValues(values, { confirmRemovals: process.env.CONFIRM_REMOVALS === 'true', hashId, keepDiscord: false, by });
+    const withdrawn = fs.existsSync(WITHDRAWN) ? JSON.parse(fs.readFileSync(WITHDRAWN, 'utf8')).teams || [] : [];
+    last = syncTeamsFromValues(values, { confirmRemovals: process.env.CONFIRM_REMOVALS === 'true', hashId, keepDiscord: false, by, withdrawn });
   } catch (e) {
     if (!(e instanceof HttpError && e.data?.needsConfirm)) throw e;
     status({ ok: false, needsConfirm: true, error: e.message, summary: e.data.summary });
