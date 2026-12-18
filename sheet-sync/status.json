@@ -1,14 +1,14 @@
 {
-  "requestId": "rmxtb1owq1ohc",
+  "requestId": "rmxtbpjhkz753",
   "by": "dfmena1",
-  "at": "2026-12-18T18:12:05.629Z",
+  "at": "2026-12-18T18:30:28.796Z",
   "ok": true,
   "teamsInSheet": 22,
-  "teamsUpdated": 22,
+  "teamsUpdated": 0,
   "teamsAdded": 0,
   "teamsRemoved": 0,
   "playersAdded": 0,
-  "playersUpdated": 148,
+  "playersUpdated": 0,
   "playersRemoved": 0,
   "playersMoved": 0,
   "warnings": [
@@ -20,6 +20,6 @@
     "The same Game ID is used twice: “GF داقوق” (GFA) and “GF ZOS” (GFA).",
     "The same Game ID is used twice: “GF SKP” (GFA) and “GF LIGHT” (GFA).",
     "The same Discord username is used twice: “KnZ´AIM” (KnZ) and “KnZ´BOOT” (KnZ).",
-    "LND is marked as withdrawn, so it was skipped (sheet-sync/withdrawn.json)."
+    "LND ( Withrawed ) is marked as withdrawn, so it was skipped."
   ]
 }
