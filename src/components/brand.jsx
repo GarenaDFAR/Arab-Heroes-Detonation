@@ -29,10 +29,41 @@ export function TeamLogo({ team, size = 32 }) {
 }
 
 // ---------------------------------------------------------------- player avatar
+/** Operator portraits (public/brand/operators) shown for players who have no photo of their own. */
+const OPERATORS = Array.from({ length: 14 }, (_, i) => asset(`brand/operators/op-${String(i + 1).padStart(2, '0')}.webp`));
+
+/** Player id → operator portrait. Each team gets its own shuffled order, so teammates never share
+ *  an operator, and a player keeps the same one on every page and every visit. */
+const operatorCache = new WeakMap();
+function operatorMap(teams) {
+  let map = operatorCache.get(teams);
+  if (map) return map;
+  map = new Map();
+  for (const tm of teams) {
+    const order = OPERATORS.map((_, i) => i);
+    let seed = hash(`${tm.id}:${tm.name}`) || 1;
+    for (let i = order.length - 1; i > 0; i--) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      const j = seed % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    (tm.roster || []).forEach((p, i) => map.set(p.id, OPERATORS[order[i % order.length]]));
+  }
+  operatorCache.set(teams, map);
+  return map;
+}
+
+export function operatorFor(player, teams) {
+  if (!player) return null;
+  return (teams && operatorMap(teams).get(player.id)) || OPERATORS[hash(player.id ?? player.ign ?? '') % OPERATORS.length];
+}
+
 export function Avatar({ player, size = 32, square }) {
+  const teams = useData()?.state?.teams;
+  const src = player?.photo || operatorFor(player, teams);
   return (
     <span className={`avatar ${square ? 'square' : ''}`} style={{ width: size, height: size }}>
-      {player?.photo ? <img src={player.photo} alt="" loading="lazy" /> : (
+      {src ? <img src={src} alt="" loading="lazy" /> : (
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <path d="M50 20c-12 0-20 8-21 19l-1 6c0 3 1 5 3 6 2 9 9 16 19 16s17-7 19-16c2-1 3-3 3-6l-1-6c-1-11-9-19-21-19z" fill="rgba(255,240,210,0.16)" />
           <path d="M28 41c2-13 11-20 22-20s20 7 22 20H28z" fill="rgba(255,240,210,0.22)" />
