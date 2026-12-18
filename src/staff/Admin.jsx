@@ -157,7 +157,7 @@ function WideImage({ value, onChange, width = 1920, height = 1080, label, w = 24
 }
 
 const TIMEZONES = ['Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Baghdad', 'Asia/Amman', 'Asia/Beirut', 'Asia/Damascus', 'Asia/Jerusalem', 'Africa/Cairo', 'Africa/Tripoli', 'Africa/Tunis', 'Africa/Algiers', 'Africa/Casablanca', 'Africa/Khartoum', 'Europe/Istanbul', 'Europe/London', 'UTC'];
-const EDIT_KEYS = ['name_ar', 'name_en', 'subtitle_ar', 'subtitle_en', 'tagline_ar', 'tagline_en', 'modeLabel_ar', 'modeLabel_en', 'prizeAmount', 'prizeUnit_ar', 'prizeUnit_en', 'prizes', 'logo', 'heroImage', 'startDate', 'endDate', 'timezone', 'registrationOpen', 'maxTeams', 'minPlayers', 'maxPlayers', 'roundsToWin', 'minutesPerMap', 'parallelMatches', 'maps', 'discordUrl', 'streamUrl'];
+const EDIT_KEYS = ['name_ar', 'name_en', 'subtitle_ar', 'subtitle_en', 'tagline_ar', 'tagline_en', 'modeLabel_ar', 'modeLabel_en', 'prizeAmount', 'prizeUnit_ar', 'prizeUnit_en', 'prizes', 'logo', 'heroImage', 'startDate', 'endDate', 'timezone', 'registrationOpen', 'maxTeams', 'minPlayers', 'maxPlayers', 'roundsToWin', 'minutesPerMap', 'parallelMatches', 'maps', 'discordUrl', 'streamUrl', 'tiktokUrl', 'youtubeUrl', 'instagramUrl', 'facebookUrl'];
 
 function Pair({ label, f, k, set, max = 200 }) {
   const { t } = useLang();
@@ -274,6 +274,10 @@ export function SettingsPage() {
         <div className="opt-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
           <Field label="Discord"><input className="input" dir="ltr" placeholder="https://discord.gg/…" value={f.discordUrl || ''} onChange={(e) => set({ discordUrl: e.target.value })} /></Field>
           <Field label={t('Main stream')}><input className="input" dir="ltr" placeholder="https://twitch.tv/…" value={f.streamUrl || ''} onChange={(e) => set({ streamUrl: e.target.value })} /></Field>
+          <Field label="TikTok"><input className="input" dir="ltr" placeholder="https://www.tiktok.com/@…" value={f.tiktokUrl || ''} onChange={(e) => set({ tiktokUrl: e.target.value })} /></Field>
+          <Field label="YouTube"><input className="input" dir="ltr" placeholder="https://www.youtube.com/@…" value={f.youtubeUrl || ''} onChange={(e) => set({ youtubeUrl: e.target.value })} /></Field>
+          <Field label="Instagram"><input className="input" dir="ltr" placeholder="https://www.instagram.com/…" value={f.instagramUrl || ''} onChange={(e) => set({ instagramUrl: e.target.value })} /></Field>
+          <Field label="Facebook"><input className="input" dir="ltr" placeholder="https://www.facebook.com/…" value={f.facebookUrl || ''} onChange={(e) => set({ facebookUrl: e.target.value })} /></Field>
         </div>
       </Section>
 

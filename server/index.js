@@ -528,7 +528,7 @@ app.put('/api/admin/settings', requireAdmin, wrap((req) => {
   const patch = {};
   for (const k of SETTINGS_KEYS) if (k in b) patch[k] = b[k];
   for (const k of ['logo', 'heroImage']) if (k in patch && !isUpload(patch[k])) throw new HttpError(400, `Invalid ${k}`);
-  for (const k of ['discordUrl', 'streamUrl']) if (patch[k] && !isUrl(patch[k])) throw new HttpError(400, 'Links must start with https://');
+  for (const k of ['discordUrl', 'streamUrl', 'tiktokUrl', 'youtubeUrl', 'instagramUrl', 'facebookUrl']) if (patch[k] && !isUrl(patch[k])) throw new HttpError(400, 'Links must start with https://');
   for (const k of Object.keys(patch)) if (typeof DEFAULT_SETTINGS[k] === 'string' && typeof patch[k] === 'string') patch[k] = patch[k].slice(0, k.startsWith('rules') ? 20000 : 200);
   if ('maps' in patch) {
     if (!Array.isArray(patch.maps)) throw new HttpError(400, 'Bad map list');

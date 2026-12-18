@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SNAPSHOT, asset } from '../lib/env.js';
 import { Link, useRouter } from '../lib/router.jsx';
 import { useLang } from '../lib/i18n.jsx';
 import { useData } from '../lib/data.jsx';
 import { countryName } from '../../shared/countries.js';
 import {
-  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight, MessageCircle,
+  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight,
 } from '../icons.js';
+import { SocialLinks } from './social.jsx';
 
 // ---------------------------------------------------------------- team logo
 const PALETTE = [
@@ -119,6 +120,13 @@ export function Header() {
   const { settings, matches, stages } = useData();
   const { path } = useRouter();
   const [open, setOpen] = useState(false);
+  // The phone menu opens right under the header, which sits lower while the announcement bar is on screen.
+  const [menuTop, setMenuTop] = useState(null);
+  const headerRef = useRef(null);
+  const toggleMenu = () => {
+    if (!open) setMenuTop(headerRef.current?.getBoundingClientRect().bottom ?? null);
+    setOpen((o) => !o);
+  };
   useEffect(() => setOpen(false), [path]);
   const liveCount = matches.filter((x) => x.m.status === 'live').length;
   // The shared preview (SNAPSHOT) has no Players link and no preview note, and its Draw link is always shown and opens
@@ -147,7 +155,7 @@ export function Header() {
           </div>
         </div>
       )}
-      <header className="topbar">
+      <header className="topbar" ref={headerRef}>
         <div className="wrap-wide topbar-in">
           <Link to="/" className="brand" aria-label={L(settings, 'name')}>
             <Mark settings={settings} size={48} />
@@ -164,26 +172,28 @@ export function Header() {
             ))}
           </nav>
           <div className="topbar-end">
+            <SocialLinks settings={settings} className="socials-top" />
             {settings.registrationOpen && (
               <Link to="/register" className="btn btn-gold btn-sm btn-register">{t('Register team')}<ArrowRight style={{ transform: lang === 'ar' ? 'scaleX(-1)' : undefined }} /></Link>
             )}
             <button className="lang-btn" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={lang === 'ar' ? 'English' : 'العربية'}>
               {lang === 'ar' ? 'EN' : 'ع'}
             </button>
-            <button className="btn btn-ghost btn-icon btn-sm menu-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('Menu')}>
+            <button className="btn btn-ghost btn-icon btn-sm menu-btn" onClick={toggleMenu} aria-expanded={open} aria-label={t('Menu')}>
               {open ? <X /> : <Menu />}
             </button>
           </div>
         </div>
       </header>
       {open && (
-        <nav className="mobile-nav" aria-label={t('Main')}>
+        <nav className="mobile-nav" aria-label={t('Main')} style={menuTop != null ? { top: menuTop } : undefined}>
           {nav.map((n) => (
             <Link key={n.to} to={n.to} data-nav="1" data-exact={n.to === '/' ? '1' : undefined}>
               <n.icon />{n.label}{n.live && <span className="live-dot" style={{ marginInlineStart: 'auto' }} />}
             </Link>
           ))}
           {settings.registrationOpen && <Link to="/register" className="btn btn-gold btn-block" style={{ marginTop: 20 }}>{t('Register team')}</Link>}
+          <SocialLinks settings={settings} className="socials-menu" />
         </nav>
       )}
     </>
@@ -220,7 +230,6 @@ export function Footer() {
             <div style={{ marginTop: 4 }}>{t('Community tournament for Delta Force. Delta Force is a trademark of its respective owners.')}</div>
           </div>
           <div className="footer-links">
-            {settings.discordUrl && <a className="btn btn-gold btn-sm" href={settings.discordUrl} target="_blank" rel="noreferrer"><MessageCircle />{t('Join our Discord server')}</a>}
             {settings.streamUrl && <a href={settings.streamUrl} target="_blank" rel="noreferrer">{t('Live stream')}</a>}
             <Link to="/rules">{t('Rules')}</Link>
             {!SNAPSHOT && <Link to="/staff">{t('Staff sign in')}</Link>}

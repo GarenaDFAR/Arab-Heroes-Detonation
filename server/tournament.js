@@ -255,6 +255,7 @@ const publicSettingsKeys = [
   'name_en', 'name_ar', 'subtitle_en', 'subtitle_ar', 'tagline_en', 'tagline_ar', 'modeLabel_en', 'modeLabel_ar',
   'prizeAmount', 'prizeUnit_en', 'prizeUnit_ar', 'prizes', 'logo', 'heroImage', 'startDate', 'endDate', 'timezone',
   'registrationOpen', 'maxTeams', 'minPlayers', 'maxPlayers', 'roundsToWin', 'minutesPerMap', 'parallelMatches', 'maps', 'discordUrl', 'streamUrl',
+  'tiktokUrl', 'youtubeUrl', 'instagramUrl', 'facebookUrl',
   'announcement', 'rules_en', 'rules_ar',
 ];
 
