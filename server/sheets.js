@@ -120,6 +120,8 @@ export async function fetchSheetValues() {
 const cell = (row, c) => String(row?.[c] ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const SLOT = /^(leader id|player id \d+|substitute player \d+)$/i;
 const NOT_A_NAME = /^(true|false|whatsapp|user type)$/i;
+// Cells above a block can hold a logo link ("https://drive…" or "RKG (https://drive…)"): keep only the name.
+const withoutLinks = (s) => s.replace(/\(?\s*https?:\/\/[^\s)]*\s*\)?/gi, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim();
 const MAX_IGN = 24;
 
 /** Split the Discord column into a username, dropping phone numbers that were typed there by mistake. */
@@ -150,7 +152,7 @@ export function parseTeamsSheet(values) {
       for (let up = r - 1; up >= Math.max(0, r - 4) && !name; up--) {
         if (SLOT.test(cell(rows[up], c))) break; // reached the block above
         for (const cc of [c + 1, c]) {
-          const v = cell(rows[up], cc);
+          const v = withoutLinks(cell(rows[up], cc));
           if (v && !NOT_A_NAME.test(v)) { name = v; break; }
         }
       }

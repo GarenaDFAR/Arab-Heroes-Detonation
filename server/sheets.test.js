@@ -33,6 +33,11 @@ const values = [
   ['', 'FALSE', '', '', '', 'FALSE'], [], [], HEAD, ...SLOTS.map((s) => [s, '', '', '', '', s]),
 ];
 
+// A logo-link row between the name and the header (added to the real sheet later), and a name sharing its cell.
+const withLinks = [[], ['', 'TRUE', '', '', '', 'TRUE'], ['', 'GOLF ', '', '', '', ''], ['', 'https://drive.google.com/open?id=abc', '', '', '', 'HOTEL (https://drive.google.com/open?id=def)'], HEAD,
+  ...SLOTS.slice(0, 5).map((s, i) => [s, `7700000000${i}`, `G P${i}`, '', '', s, `8800000000${i}`, `H P${i}`, ''])];
+assert.deepEqual(parseTeamsSheet(withLinks).teams.map((t) => t.name), ['GOLF', 'HOTEL'], 'logo links are not team names');
+
 // ---------------------------------------------------------------- parsing
 const parsed = parseTeamsSheet(values);
 assert.deepEqual(parsed.teams.map((t) => t.name), ['GF(ALPHA)', 'BRAVO', 'Charlie', 'DELTAヶ', 'ECHO', 'FOX']);
