@@ -36,10 +36,18 @@ try {
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
   // Fingerprint key: a separate secret if set, otherwise derived from the Google key (already a secret).
-  const secret = process.env.SHEET_SYNC_KEY || (() => {
-    try { return JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '{}').private_key || ''; } catch { return ''; }
-  })();
-  if (!secret && !process.env.SHEET_VALUES_FILE) throw new SheetError('Google Sheets is not connected yet. Add the GOOGLE_SERVICE_ACCOUNT_JSON secret to the repository (Settings → Secrets and variables → Actions).');
+  let secret = process.env.SHEET_SYNC_KEY || '';
+  if (!process.env.SHEET_VALUES_FILE) {
+    const raw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim();
+    if (!raw) throw new SheetError('The GOOGLE_SERVICE_ACCOUNT_JSON secret is missing on GitHub. Add it in the repository: Settings → Secrets and variables → Actions → New repository secret.');
+    let key;
+    try { key = JSON.parse(raw); } catch {
+      throw new SheetError('The GOOGLE_SERVICE_ACCOUNT_JSON secret is there, but its text is not the complete key file. Open the .json file in Notepad, copy everything (Ctrl+A, Ctrl+C) and paste it again over the secret.');
+    }
+    if (!key.private_key || !key.client_email) throw new SheetError('The GOOGLE_SERVICE_ACCOUNT_JSON secret does not contain a service account key (private_key and client_email are missing). Paste the whole downloaded .json key file.');
+    if (!(process.env.SHEET_ID || '').trim()) throw new SheetError('The SHEET_ID secret is missing on GitHub. Add it in the repository: Settings → Secrets and variables → Actions → New repository secret.');
+    secret ||= key.private_key;
+  }
   const hashId = (id) => crypto.createHmac('sha256', `arab-heroes-sheet-sync:${secret || 'dev'}`).update(String(id)).digest('hex').slice(0, 24);
 
   const before = JSON.parse(fs.readFileSync(STATE, 'utf8'));

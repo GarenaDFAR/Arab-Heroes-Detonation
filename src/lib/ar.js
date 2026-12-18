@@ -927,6 +927,14 @@ export const AR = {
   'Saving the logo failed on GitHub. Try again, or open the Actions tab on GitHub for details.': 'فشل حفظ الشعار على GitHub. حاول مجدداً أو افتح تبويب Actions على GitHub للتفاصيل.',
   'Saving…': 'جارٍ الحفظ…',
   'Run the draw': 'تشغيل القرعة',
+  'Starting the refresh': 'بدء التحديث',
+  'The refresh failed. Try again in a minute.': 'فشل التحديث. حاول مجدداً بعد دقيقة.',
+  'The teams were saved, but the site could not be updated. Press Refresh again.': 'تم حفظ الفرق لكن تعذّر تحديث الموقع. اضغط تحديث مجدداً.',
+  'Saving the logo failed. Try again.': 'فشل حفظ الشعار. حاول مجدداً.',
+  'The GOOGLE_SERVICE_ACCOUNT_JSON secret is missing on GitHub. Add it in the repository: Settings → Secrets and variables → Actions → New repository secret.': 'السر GOOGLE_SERVICE_ACCOUNT_JSON غير موجود على GitHub. أضفه في المستودع: Settings ← Secrets and variables ← Actions ← New repository secret.',
+  'The GOOGLE_SERVICE_ACCOUNT_JSON secret is there, but its text is not the complete key file. Open the .json file in Notepad, copy everything (Ctrl+A, Ctrl+C) and paste it again over the secret.': 'السر GOOGLE_SERVICE_ACCOUNT_JSON موجود لكن نصه ليس ملف المفتاح كاملاً. افتح ملف ‎.json في Notepad وانسخ كل شيء (Ctrl+A ثم Ctrl+C) والصقه من جديد في السر.',
+  'The GOOGLE_SERVICE_ACCOUNT_JSON secret does not contain a service account key (private_key and client_email are missing). Paste the whole downloaded .json key file.': 'السر GOOGLE_SERVICE_ACCOUNT_JSON لا يحتوي على مفتاح حساب خدمة. الصق ملف ‎.json الذي نزّلته كاملاً.',
+  'The SHEET_ID secret is missing on GitHub. Add it in the repository: Settings → Secrets and variables → Actions → New repository secret.': 'السر SHEET_ID غير موجود على GitHub. أضفه في المستودع: Settings ← Secrets and variables ← Actions ← New repository secret.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

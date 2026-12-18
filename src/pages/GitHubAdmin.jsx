@@ -98,7 +98,7 @@ function RefreshPanel({ repo, token, user, onBusy }) {
       }
       if (r.conclusion !== 'success' || !mine?.ok) {
         setStep('idle');
-        setErr(mine?.error ? t(mine.error) : t('The refresh job failed on GitHub. Open the run for details.'));
+        setErr(mine?.error ? t(mine.error) : t('The refresh failed. Try again in a minute.'));
         toast(t('Synchronization failed'), 'error');
         return;
       }
@@ -107,7 +107,7 @@ function RefreshPanel({ repo, token, user, onBusy }) {
       for (let i = 0; i < 90 && alive.current; i++) {
         const p = await latestPublish(repo, token, r.updated_at || r.created_at);
         if (p?.status === 'completed') {
-          if (p.conclusion !== 'success') setErr(t('The teams were saved, but publishing the site failed. Open the Actions tab on GitHub to run “Publish to GitHub Pages” again.'));
+          if (p.conclusion !== 'success') setErr(t('The teams were saved, but the site could not be updated. Press Refresh again.'));
           break;
         }
         await sleep(5000);
@@ -122,7 +122,7 @@ function RefreshPanel({ repo, token, user, onBusy }) {
 
   const busy = step !== 'idle' && step !== 'done';
   const steps = [
-    ['starting', t('Starting the refresh on GitHub')],
+    ['starting', t('Starting the refresh')],
     ['running', t('Reading the spreadsheet and updating teams')],
     ['publishing', t('Publishing the updated site (about 1–2 minutes)')],
   ];
@@ -150,7 +150,6 @@ function RefreshPanel({ repo, token, user, onBusy }) {
             return <li key={k} className={state}>{state === 'done' ? <CircleCheck size={16} /> : state === 'now' ? <span className="spinner" style={{ width: 14, height: 14 }} /> : <span className="dot" />}{label}</li>;
           })}
           {step === 'done' && <li className="done"><CircleCheck size={16} />{t('Done. Visitors see the new teams now (reload the page if it was already open).')}</li>}
-          {runUrl && <li className="wait"><a href={runUrl} target="_blank" rel="noreferrer" className="link-inline">{t('Open this run on GitHub')}<ExternalLink size={12} /></a></li>}
         </ol>
       )}
 
@@ -216,7 +215,7 @@ function LogosPanel({ repo, token, user, locked }) {
       const { id } = await startWorkflow(repo, token, 'team-logo.yml', { team_id: String(team.id), logo, by: user });
       setSaved((s) => ({ ...s, [team.id]: { logo, state: 'saving' } }));
       const r = await waitRun(repo, token, id, null, 3000);
-      if (r.conclusion !== 'success') throw new Error(t('Saving the logo failed on GitHub. Try again, or open the Actions tab on GitHub for details.'));
+      if (r.conclusion !== 'success') throw new Error(t('Saving the logo failed. Try again.'));
       setSaved((s) => ({ ...s, [team.id]: { logo, state: 'saved' } }));
       toast(t('Logo saved. It appears on the site in about 2 minutes.'), 'ok');
     } catch (e) {
