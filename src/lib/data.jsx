@@ -30,7 +30,26 @@ export function DataProvider({ children }) {
 
   useEffect(() => {
     reload();
-    if (SNAPSHOT) return undefined;
+    if (SNAPSHOT) {
+      // The published copy has no live connection. Each publish writes a new version.json (tiny), so open pages
+      // check it every minute and reload the data when the site was republished (new draw, teams, logos).
+      let built = null;
+      const check = async () => {
+        try {
+          const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!r.ok) return;
+          const { built: b } = await r.json();
+          if (built && b !== built) {
+            const s = await fetch(`state.json?t=${Date.now()}`, { cache: 'no-store' }).then((x) => x.json());
+            setState(s);
+          }
+          built = b;
+        } catch { /* offline: try again next time */ }
+      };
+      check();
+      const id = setInterval(check, 60_000);
+      return () => clearInterval(id);
+    }
     let es;
     let retry;
     const connect = () => {

@@ -40,6 +40,9 @@ if (fs.existsSync(path.join(STATIC_DIR, 'state.json'))) {
   summary = `${state.teams.length} teams, ${state.stages.length} stages, ${used.size} images from ${process.env.DATA_DIR}`;
 }
 
+// Open pages of the copy poll this tiny file to notice a new publish (see src/lib/data.jsx).
+fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify({ built: Date.now() }));
+
 // The staff area is not part of the view-only copy.
 for (const f of fs.readdirSync(path.join(out, 'assets'))) if (/^StaffApp-.*\.js$/.test(f)) fs.rmSync(path.join(out, 'assets', f));
 console.log(`Snapshot saved: ${summary} → ${out}`);

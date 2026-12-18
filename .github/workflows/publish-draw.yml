@@ -1,0 +1,61 @@
+# Publish the locked draw as the official bracket. Started by the site's draw page when a signed-in admin presses
+# Lock. It refuses to run once a draw has been published: after that, the official draw can only be changed in code.
+name: Publish the official draw
+run-name: "Publish the official draw ${{ inputs.request_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      order:
+        description: Team names in seed order, as a JSON list (set by the draw page)
+        type: string
+        required: true
+      by:
+        description: Admin page username
+        type: string
+        default: ''
+      request_id:
+        description: Set by the draw page so it can follow this run
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: site-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Put the drawn teams into the bracket
+        run: node --disable-warning=ExperimentalWarning scripts/publish-draw.js
+        env:
+          ORDER: ${{ inputs.order }}
+          BY: ${{ inputs.by }}
+      - name: Save and republish the site
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: Publish the official draw
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add static-site/state.json
+          if git diff --cached --quiet; then echo "Nothing to save."; exit 0; fi
+          git commit -q -m "$MESSAGE"
+          for i in 1 2 3; do
+            if git pull --rebase -q origin main && git push -q origin HEAD:main; then pushed=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          if [ -z "$pushed" ]; then echo "::error::Could not save (the site changed at the same time). Try again."; exit 1; fi
+          # A push made by this job does not start other workflows, so start the site publish here.
+          gh workflow run pages.yml --ref main

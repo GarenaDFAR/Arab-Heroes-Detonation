@@ -323,7 +323,7 @@ function bar(){
 function idle(){
  nxt.classList.toggle("site",BAR&&CTL&&!OFFICIAL);
  if(OFFICIAL){nxt.innerHTML=`<span class="script">نتيجة القرعة الرسمية</span><div class="en">OFFICIAL DRAW RESULT · PLAY-IN STARTS ${D.p[0]}</div>`;return}
- if(S.locked){nxt.innerHTML=`<span class="script">القرعة الرسمية · مقفلة</span><div class="en">DRAW LOCKED 🔒 · PLAY-IN STARTS ${D.p[0]}</div>`+bar();return}
+ if(S.locked){nxt.innerHTML=`<span class="script">القرعة الرسمية · مقفلة</span><div class="en">DRAW LOCKED 🔒 · PLAY-IN STARTS ${D.p[0]}</div>`+(SITE&&CTL&&PUB.msg?`<div class="hint">${esc(PUB.msg)}</div>`:"")+bar();return}
  if(!S.started){nxt.innerHTML=`<div class="k"><span>OFFICIAL DRAW</span><span class="ar">القرعة الرسمية</span></div><div class="en">DECEMBER 18 · 7:00 – 10:00 PM</div><span class="ar">18 ديسمبر · 7:00 – 10:00 مساءً</span>`+bar();return}
  if(S.picks.length>=N()){nxt.innerHTML=`<span class="script">اكتملت القرعة</span><div class="en">DRAW COMPLETE · PLAY-IN STARTS ${D.p[0]}</div>`+bar();return}
  nxt.innerHTML=`<div class="k"><span>NEXT SLOT</span><span class="ar">المقعد التالي</span></div><div id="nd"></div>`+bar();
@@ -339,7 +339,7 @@ nxt.addEventListener("click",e=>{
  if(a==="start"){if(N()<17||N()>32)return openPanel(true);S.started=true;S.picks=[];commit();paint();return}
  if(a==="draw")return drawNext();
  if(a==="redraw"){if(arm!=="redraw")return armIt("redraw");arm=null;clearTimeout(armT);S={conf:S.conf,picks:[],started:true,locked:false,rev:S.rev};commit();paint();return}
- if(a==="lock"){if(S.picks.length<N())return;if(arm!=="lock")return armIt("lock");arm=null;clearTimeout(armT);S.locked=true;commit();paint();openPanel(true);return}
+ if(a==="lock"){if(S.picks.length<N())return;if(arm!=="lock")return armIt("lock");arm=null;clearTimeout(armT);S.locked=true;commit();paint();openPanel(true);if(SITE)publishDraw();return}
 });
 
 function rnd(n){const a=new Uint32Array(1),lim=Math.floor(4294967296/n)*n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n}
@@ -404,6 +404,8 @@ function toast(m){let t=$("toast");if(!t){t=document.createElement("div");t.id="
 const keys=()=>`<div class="keys">${LIVE?"Live: everyone signed in who has this page open sees each pick as it happens. ":"Offline mode: this draw stays in this browser. "}Click the page once so it receives keys. <kbd>Space</kbd> draw next team · <kbd>Z</kbd> undo last pick · <kbd>F</kbd> fast mode · <kbd>H</kbd> show or hide this panel.</div>`;
 function panel(){
  const n=N(),pc=Math.max(0,n-16),ok=n>=17&&n<=32;
+ if(SITE&&S.locked&&!OFFICIAL){const st=PUB.state;
+  pn.innerHTML=`<h2>Draw locked 🔒 · القرعة مقفلة</h2><p class="pub ${st}">${esc(PUB.msg||"Not published yet.")}</p>${PUB.url?`<p><a href="${esc(PUB.url)}" target="_blank" rel="noreferrer" style="color:var(--gold2)">Open this on GitHub</a></p>`:""}<pre>${esc(result())}</pre><div class="row">${st==="failed"||st==="idle"?'<button class="go" id="bPub">Publish again</button>':""}<button id="bCopy">Copy result</button><button id="bClose">Close</button></div>`;return}
  if(OFFICIAL||S.locked){pn.innerHTML=`<h2>${OFFICIAL?"Official draw result · نتيجة القرعة الرسمية":"Draw locked 🔒 · القرعة مقفلة"}</h2><p>${OFFICIAL?"This is the official bracket from the tournament site.":"This draw is locked and can no longer be changed. Copy the result and send it to Claude: it then becomes the official bracket on every page of the site, for everyone."}</p><pre>${esc(result())}</pre><div class="row"><button class="go" id="bCopy">Copy result</button><button id="bClose">Close</button></div>`;return}
  const reset=`<div class="row"><button class="warn" id="bReset">${resetArm?"Click again to clear the draw":"New draw (clear all picks)"}</button></div>`;
  if(!S.started){
@@ -427,6 +429,7 @@ pn.addEventListener("click",async e=>{
  if(b.id==="bClose")return openPanel(false);
  if(b.id==="bCopy"){try{await navigator.clipboard.writeText(result());b.textContent="Copied"}catch(err){b.textContent="Select the text above and copy it"}return}
  if(b.id==="bFs"){try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch(err){b.textContent="Full screen is not allowed here"}return}
+ if(b.id==="bPub"){if(CTL&&SITE&&S.locked&&!OFFICIAL)publishDraw();return}
  if(!CTL||busy||S.locked||OFFICIAL)return;
  if(b.dataset.k){const k=b.dataset.k;S.conf=TEAMS.map(t=>t.k).filter(x=>x===k?!S.conf.includes(k):S.conf.includes(x));commit();build();panel();return}
  if(b.id==="bStart"){S.started=true;S.picks=[];commit();paint();openPanel(false)}
@@ -455,7 +458,7 @@ addEventListener("resize",fit);fit();
 // on the tournament site, show the official bracket once it is published there
 async function official(){
  try{
-  const r=await fetch("../state.json",{cache:"no-store"});if(!r.ok)return;
+  const r=await fetch("../state.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;
   const st=await r.json(),stage=st?.stages?.[0];
   if(!stage||stage.status==="setup"||!Array.isArray(stage.seeding)||stage.seeding.some(x=>x==null))return;
   const byName=Object.fromEntries(TEAMS.map(t=>[t.n.toLowerCase(),t.k]));byName.gf="gf";
@@ -467,11 +470,48 @@ async function official(){
  }catch(e){}
 }
 
+// ---- publishing the locked draw (tournament site): the GitHub job publish-draw.yml puts it in the bracket for everyone
+function siteSession(){try{return JSON.parse(sessionStorage.getItem("ah_admin_session")||"null")}catch(e){return null}}
+function siteRepo(){const m=/^([^.]+)\.github\.io$/i.exec(location.hostname),f=location.pathname.split("/").filter(Boolean)[0];return m&&f?`${m[1]}/${f}`:""}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let PUB={state:"idle",msg:"",url:""};
+function setPub(state,msg,url){PUB={state,msg:msg||"",url:url||""};try{localStorage.setItem(KEY+":pub",JSON.stringify(PUB))}catch(e){}if(ops.classList.contains("open"))panel();idle()}
+async function gh(p,o={}){const s=siteSession();const r=await fetch("https://api.github.com"+p,{method:o.method||"GET",headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",Authorization:"Bearer "+(s&&s.token)},body:o.body?JSON.stringify(o.body):undefined,cache:"no-store"});if(r.status===204)return null;const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.message||("GitHub error "+r.status));e.status=r.status;throw e}return j}
+let publishing=false;
+async function publishDraw(){
+ if(publishing)return;publishing=true;
+ try{
+  const repo=siteRepo(),s=siteSession();
+  if(!repo||!s||!s.token)return setPub("failed","Sign in on the Admin page (same tab), then press Publish again.");
+  const seedTeam={};P.slots.forEach((sl,i)=>{if(S.picks[i])seedTeam[sl.seed]=S.picks[i]});
+  const order=Array.from({length:N()},(_,i)=>T[seedTeam[i+1]].n),req="d"+Date.now().toString(36);
+  setPub("sending","Sending the result to GitHub… · جارٍ إرسال النتيجة");
+  const W=`/repos/${repo}/actions/workflows/publish-draw.yml`;
+  const r=await gh(W+"/dispatches",{method:"POST",body:{ref:"main",inputs:{order:JSON.stringify(order),by:s.user||"",request_id:req},return_run_details:true}});
+  let id=r&&r.workflow_run_id;
+  for(let i=0;!id&&i<30;i++){await sleep(2000);const l=await gh(W+"/runs?event=workflow_dispatch&per_page=10");const x=(l.workflow_runs||[]).find(w=>(w.display_title||"").includes(req));id=x&&x.id}
+  if(!id)return setPub("failed","GitHub did not start the publish. Press Publish again.");
+  setPub("running","Publishing the official bracket… everyone sees it in about 2–3 minutes · جارٍ نشر القرعة الرسمية");
+  let run;for(;;){run=await gh(`/repos/${repo}/actions/runs/${id}`);if(run.status==="completed")break;await sleep(4000)}
+  if(run.conclusion!=="success")return setPub("failed","Publishing failed on GitHub. If an official draw was already published, it can only be changed in the site’s code.",run.html_url);
+  setPub("site","Saved. The site is updating (about 1–2 minutes) · تم الحفظ، جارٍ تحديث الموقع",run.html_url);
+  for(let i=0;i<60&&!OFFICIAL;i++){await sleep(10000);await official()}
+  if(OFFICIAL)setPub("done","Published ✓ Everyone now sees the official draw · تم النشر");
+  else setPub("failed","The result was saved, but the site has not updated yet. Reload this page in a few minutes.",run.html_url);
+ }catch(e){setPub("failed",e.status===401?"Your admin session has expired. Sign in again on the Admin page, then press Publish again.":"Could not publish: "+e.message)}
+ finally{publishing=false}
+}
+// visitors (and admins) switch to the official draw by themselves once it is published
+async function watchOfficial(){let built=null;for(;;){if(OFFICIAL)return;try{const r=await fetch("../version.json?t="+Date.now(),{cache:"no-store"});if(r.ok){const b=(await r.json()).built;if(built&&b!==built)await official();built=b}}catch(e){}await sleep(30000)}}
 function siteAdmin(){try{return!!JSON.parse(sessionStorage.getItem("ah_admin_session")||"null")?.token}catch(e){return false}}
 async function boot(){
  build();
  // On the tournament site only a signed-in admin (the site's Admin page, same browser tab) runs the draw; visitors watch.
- if(SITE){KEY=SKEY;CTL=siteAdmin();if(CTL){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}}else paint();official();return}
+ if(SITE){KEY=SKEY;CTL=siteAdmin();
+  if(CTL){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}
+   try{const p=JSON.parse(localStorage.getItem(KEY+":pub")||"null");if(p&&S.locked)PUB=p.state==="done"?p:{state:"idle",msg:"If you already pressed Lock, the official draw appears here within a few minutes. If it doesn’t, press Publish again.",url:p.url||""}}catch(e){}
+  }else paint();
+  await official();watchOfficial();return}
  if(LOCALTEST){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}CTL=true;if(!S.started)openPanel(true);return}
  const cl=window.claude;if(!cl||!cl.use)return;
  const [d,u]=await Promise.all(["db","user"].map(n=>cl.use(n).catch(()=>null)));
