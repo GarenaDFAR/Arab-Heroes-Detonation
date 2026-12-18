@@ -201,7 +201,7 @@ const Q=new URLSearchParams(location.search),SITE=Q.has("site"),LOCALTEST=Q.has(
 let S={conf:TEAMS.map(t=>t.k),picks:[],started:false,locked:false,rev:0},fast=false;
 let arm=null,armT=0;
 let P=null,busy=false,resetArm=0,OFFICIAL=false;
-// roles: CTL = may run the draw (moderators and admins). LIVE = shared state through the platform.
+// roles: CTL = may run the draw (signed-in admins on the site; moderators and admins on the platform). LIVE = shared state through the platform.
 let CTL=false,LIVE=false,db=null,pending=null,builtKey="";
 
 $("tk").innerHTML=Array(16).fill('<span>DELTA FORCE<i>◆</i></span><span>ARAB HEROES<i>◆</i></span><span>DETONATION MODE<i>◆</i></span>').join("");
@@ -313,7 +313,7 @@ function fillDest(el,i,withVs){
  if(vs)el.querySelector(".vs").textContent="vs "+vs;
 }
 function bar(){
- if(!BAR||OFFICIAL)return"";
+ if(!BAR||OFFICIAL||!CTL)return"";
  const b=(a,cls,en,ar,dis)=>`<button class="${cls}${arm===a?" armed":""}" data-a="${a}"${dis?" disabled":""}>${en} <span class="ar">${ar}</span></button>`;
  if(S.locked)return`<div class="bar">${b("result","","RESULT","النتيجة")}</div>`;
  if(!S.started)return`<div class="bar">${b("start","go","START THE DRAW ▶","ابدأ القرعة")}${b("teams","","TEAMS","الفرق")}</div><div class="hint">Untick teams that did not confirm in TEAMS · H hides the buttons for the stream</div>`;
@@ -321,7 +321,7 @@ function bar(){
  return`<div class="bar">${done?"":b("draw","go","DRAW NEXT ▶","اسحب")}${arm==="redraw"?b("redraw","","CLICK AGAIN TO REDRAW ↺","تأكيد"):b("redraw","","REDRAW ↺","إعادة القرعة")}${arm==="lock"?b("lock","lk","CLICK AGAIN · LOCK FOR GOOD 🔒","تأكيد القفل"):b("lock","lk","LOCK DRAW 🔒","قفل القرعة",!done)}</div><div class="hint">${done?"Happy with it? Lock it. Not happy? Redraw.":"Space draws the next team · lock unlocks once every team is drawn"}</div>`;
 }
 function idle(){
- nxt.classList.toggle("site",BAR&&!OFFICIAL);
+ nxt.classList.toggle("site",BAR&&CTL&&!OFFICIAL);
  if(OFFICIAL){nxt.innerHTML=`<span class="script">نتيجة القرعة الرسمية</span><div class="en">OFFICIAL DRAW RESULT · PLAY-IN STARTS ${D.p[0]}</div>`;return}
  if(S.locked){nxt.innerHTML=`<span class="script">القرعة الرسمية · مقفلة</span><div class="en">DRAW LOCKED 🔒 · PLAY-IN STARTS ${D.p[0]}</div>`+bar();return}
  if(!S.started){nxt.innerHTML=`<div class="k"><span>OFFICIAL DRAW</span><span class="ar">القرعة الرسمية</span></div><div class="en">DECEMBER 18 · 7:00 – 10:00 PM</div><span class="ar">18 ديسمبر · 7:00 – 10:00 مساءً</span>`+bar();return}
@@ -467,9 +467,11 @@ async function official(){
  }catch(e){}
 }
 
+function siteAdmin(){try{return!!JSON.parse(sessionStorage.getItem("ah_admin_session")||"null")?.token}catch(e){return false}}
 async function boot(){
  build();
- if(SITE){KEY=SKEY;CTL=true;try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}official();return}
+ // On the tournament site only a signed-in admin (the site's Admin page, same browser tab) runs the draw; visitors watch.
+ if(SITE){KEY=SKEY;CTL=siteAdmin();if(CTL){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}}else paint();official();return}
  if(LOCALTEST){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}CTL=true;if(!S.started)openPanel(true);return}
  const cl=window.claude;if(!cl||!cl.use)return;
  const [d,u]=await Promise.all(["db","user"].map(n=>cl.use(n).catch(()=>null)));

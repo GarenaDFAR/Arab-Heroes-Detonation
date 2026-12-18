@@ -13,7 +13,7 @@ import {
   siteRepo, session, passwordSignIn, readFile, startWorkflow, waitRun, latestPublish, siteJobRunning, sleep,
 } from '../lib/github.js';
 import {
-  RefreshCw, FileSpreadsheet, Alert, CircleCheck, ExternalLink, LogOut, ImagePlus, ShieldCheck, Search, Eye,
+  RefreshCw, FileSpreadsheet, Alert, CircleCheck, ExternalLink, LogOut, ImagePlus, ShieldCheck, Search, Eye, Dices,
 } from '../icons.js';
 
 // ---------------------------------------------------------------- sign in
@@ -280,6 +280,7 @@ export default function GitHubAdmin() {
           </div>
         </div>
         <div className="row-wrap">
+          <Link to="/draw" className="btn btn-gold btn-sm"><Dices />{t('Run the draw')}</Link>
           <Link to="/" className="btn btn-ghost btn-sm"><Eye />{t('View site')}</Link>
           <button className="btn btn-ghost btn-sm" onClick={signOut}><LogOut />{t('Sign out')}</button>
         </div>

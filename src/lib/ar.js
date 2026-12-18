@@ -926,6 +926,7 @@ export const AR = {
   'This image is too detailed to save. Try a simpler PNG or a smaller file.': 'هذه الصورة كبيرة جداً للحفظ. جرّب ملف PNG أبسط أو أصغر.',
   'Saving the logo failed on GitHub. Try again, or open the Actions tab on GitHub for details.': 'فشل حفظ الشعار على GitHub. حاول مجدداً أو افتح تبويب Actions على GitHub للتفاصيل.',
   'Saving…': 'جارٍ الحفظ…',
+  'Run the draw': 'تشغيل القرعة',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.
