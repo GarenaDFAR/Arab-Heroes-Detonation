@@ -1,7 +1,8 @@
 // Publish the locked draw as the official bracket. Run by .github/workflows/publish-draw.yml, started by the draw
 // page when a signed-in admin presses Lock.
 //
-//   ORDER   JSON array of team names in seed order (seed 1 first), as drawn
+//   ORDER     JSON array of team names in seed order (seed 1 first), as drawn
+//   DRY_RUN   true: check everything and print the result, but save nothing (the draw page's test mode)
 //
 // Once published, the first stage has started and this script refuses to run again: the official draw can then only
 // be changed by editing the site's data in code (static-site/state.json).
@@ -55,7 +56,11 @@ startStage(getStages()[0]);
 const fresh = publicState(before.version);
 const keep = new Set(fresh.teams.map((t) => t.id));
 const after = { ...before, teams: before.teams.filter((t) => keep.has(t.id)), stages: fresh.stages, counts: fresh.counts };
-fs.writeFileSync(STATE, JSON.stringify(after));
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+if (process.env.DRY_RUN === 'true') {
+  console.log(`Test only, nothing saved. This draw would be published as: ${order.join(', ')}`);
+  process.exit(0);
+}
+fs.writeFileSync(STATE, JSON.stringify(after));
 console.log(`Official draw published${process.env.BY ? ` by ${process.env.BY}` : ''}: ${order.join(', ')}`);
 if (dropped.length) console.log(`Not in the draw, removed from the tournament: ${dropped.join(', ')}`);

@@ -192,12 +192,14 @@ pre{margin-top:14px;max-height:300px;overflow:auto;background:#0b0907;border:1px
 {
 const TEAMS=[["gf","SAO"],["rkg","RKG"],["ic","IC (GST)"],["mms","MMS"],["kod","KOD"],["no","NO"],["istf","ISTF"],["rg","RG"],["sr","SR"],["knz","KnZ"],["sn","SN"],["sa","SA"],["mvz","MVZ"],["iq","IQ"],["wf","WF"],["isfc","ISFC"],["kgb","KGB"],["cnt","CNT"],["pht","PHT"],["gfa","GFA"],["kodl","KODL"],["lnd","LND"]].map(([k,n])=>({k,n,src:`logos/${k}.webp`}));
 const T=Object.fromEntries(TEAMS.map(t=>[t.k,t]));
-let KEY="ahd-draw-v1";const DOC="live/draw",SKEY="ahd-site-draw-v1";
+let KEY="ahd-draw-v1";const DOC="live/draw",SKEY=new URLSearchParams(location.search).has("test")?"ahd-site-draw-test-v1":"ahd-site-draw-v1";
 const D={p:["DEC 19","19 ديسمبر"],r:["DEC 20","20 ديسمبر"],q:["DEC 21","21 ديسمبر"],s:["DEC 22","22 ديسمبر"],f:["DEC 23","23 ديسمبر"]};
 const $=id=>document.getElementById(id);
 const stage=$("stage"),bk=$("bk"),pot=$("pot"),ops=$("ops"),pn=$("pn"),nxt=$("nxt");
 const bg=k=>`url('${T[k].src}')`;
 const Q=new URLSearchParams(location.search),SITE=Q.has("site"),LOCALTEST=Q.has("local"),BAR=SITE;
+// ?site=1&test=1: a signed-in admin rehearses the whole draw and lock; the lock runs the real publish job in test mode and changes nothing.
+const TEST=SITE&&Q.has("test");
 let S={conf:TEAMS.map(t=>t.k),picks:[],started:false,locked:false,rev:0},fast=false;
 let arm=null,armT=0;
 let P=null,busy=false,resetArm=0,OFFICIAL=false;
@@ -485,14 +487,16 @@ async function publishDraw(){
   if(!repo||!s||!s.token)return setPub("failed","Sign in on the Admin page (same tab), then press Publish again.");
   const seedTeam={};P.slots.forEach((sl,i)=>{if(S.picks[i])seedTeam[sl.seed]=S.picks[i]});
   const order=Array.from({length:N()},(_,i)=>T[seedTeam[i+1]].n),req="d"+Date.now().toString(36);
-  setPub("sending","Publishing the official draw… · جارٍ نشر القرعة الرسمية");
+  setPub("sending",TEST?"TEST: checking the publish… · اختبار":"Publishing the official draw… · جارٍ نشر القرعة الرسمية");
   const W=`/repos/${repo}/actions/workflows/publish-draw.yml`;
-  const r=await gh(W+"/dispatches",{method:"POST",body:{ref:"main",inputs:{order:JSON.stringify(order),by:s.user||"",request_id:req},return_run_details:true}});
+  const r=await gh(W+"/dispatches",{method:"POST",body:{ref:"main",inputs:{order:JSON.stringify(order),by:s.user||"",request_id:req,dry_run:TEST},return_run_details:true}});
   let id=r&&r.workflow_run_id;
   for(let i=0;!id&&i<30;i++){await sleep(2000);const l=await gh(W+"/runs?event=workflow_dispatch&per_page=10");const x=(l.workflow_runs||[]).find(w=>(w.display_title||"").includes(req));id=x&&x.id}
   if(!id)return setPub("failed","The draw could not be published. Press Publish again.");
-  setPub("running","Publishing the official draw… · جارٍ نشر القرعة الرسمية");
+  setPub("running",TEST?"TEST: checking the publish… · اختبار":"Publishing the official draw… · جارٍ نشر القرعة الرسمية");
   let run;for(;;){run=await gh(`/repos/${repo}/actions/runs/${id}`);if(run.status==="completed")break;await sleep(4000)}
+  if(TEST&&run.conclusion==="success")return setPub("done","TEST PASSED ✓ The real lock will publish like this. Nothing changed on the site · نجح الاختبار");
+  if(TEST)return setPub("failed","TEST FAILED: this draw could not be published (if the official draw is already published, that is expected). Nothing changed on the site.",run.html_url);
   if(run.conclusion!=="success")return setPub("failed","The draw could not be published. Press Publish again. (If an official draw was already published, it can only be changed in the site’s code.)",run.html_url);
   setPub("site","Publishing the official draw… · جارٍ نشر القرعة الرسمية",run.html_url);
   for(let i=0;i<60&&!OFFICIAL;i++){await sleep(10000);await official()}
@@ -508,9 +512,10 @@ async function boot(){
  build();
  // On the tournament site only a signed-in admin (the site's Admin page, same browser tab) runs the draw; visitors watch.
  if(SITE){KEY=SKEY;CTL=siteAdmin();
-  if(CTL){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}
+  if(CTL&&!TEST){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}
    try{const p=JSON.parse(localStorage.getItem(KEY+":pub")||"null");if(p&&S.locked)PUB=p.state==="done"?p:{state:"idle",msg:"If you already pressed Lock, the official draw appears here within a few minutes. If it doesn’t, press Publish again.",url:p.url||""}}catch(e){}
   }else paint();
+  if(TEST){document.title="TEST DRAW · "+document.title;const b=document.createElement("div");b.textContent="TEST DRAW · NOT PUBLISHED · قرعة تجريبية";b.style.cssText="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:40;background:#7a1c24;color:#fff;font:700 15px CP,CH,sans-serif;padding:6px 16px;letter-spacing:.06em";document.body.appendChild(b);if(!CTL)toast("Sign in on the Admin page in this same tab first.");return}
   await official();watchOfficial();return}
  if(LOCALTEST){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}CTL=true;if(!S.started)openPanel(true);return}
  const cl=window.claude;if(!cl||!cl.use)return;

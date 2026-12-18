@@ -10,6 +10,10 @@ on:
         description: Team names in seed order, as a JSON list (set by the draw page)
         type: string
         required: true
+      dry_run:
+        description: Test only (check everything, change nothing on the site)
+        type: boolean
+        default: false
       by:
         description: Admin page username
         type: string
@@ -40,8 +44,9 @@ jobs:
         env:
           ORDER: ${{ inputs.order }}
           BY: ${{ inputs.by }}
+          DRY_RUN: ${{ inputs.dry_run }}
       - name: Save and republish the site
-        if: success()
+        if: success() && !inputs.dry_run
         env:
           GH_TOKEN: ${{ github.token }}
           MESSAGE: Publish the official draw
