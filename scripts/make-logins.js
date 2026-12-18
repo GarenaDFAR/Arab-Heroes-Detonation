@@ -6,14 +6,14 @@
 // The site has no server, so each login holds a copy of ADMIN_TOKEN encrypted with that login's password
 // (PBKDF2-SHA256 → AES-256-GCM). Signing in decrypts it in the browser; a wrong password can't. The token only
 // lets the holder start this repository's workflows (refresh from the spreadsheet, change a logo). It can't
-// change the site's files or code. Use long random passwords: the file is public.
+// change the site's files or code. Use random passwords (8+ characters, not words or dates): the file is public.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'static-site', 'admin-logins.json');
-export const ITERATIONS = 600_000;
+export const ITERATIONS = 1_000_000;
 
 export function encryptToken(token, password, iterations = ITERATIONS) {
   const salt = crypto.randomBytes(16);
@@ -33,7 +33,7 @@ export function parseLogins(text) {
     const m = /^([A-Za-z0-9_.-]{3,32})\s*[:\s]\s*(\S+)$/.exec(s);
     if (!m) { problems.push(`Line ${i + 1} is not "username password".`); return; }
     const [, user, pw] = m;
-    if (pw.length < 12) problems.push(`The password of ${user} is shorter than 12 characters.`);
+    if (pw.length < 8) problems.push(`The password of ${user} is shorter than 8 characters.`);
     if (users.has(user.toLowerCase())) problems.push(`${user} is listed twice.`);
     users.set(user.toLowerCase(), pw);
   });

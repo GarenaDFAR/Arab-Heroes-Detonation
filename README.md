@@ -159,7 +159,7 @@ This is how the tournament site runs today: free, on GitHub Pages. It has no ser
 - Players are matched by Game ID, but the repository is public, so Game IDs and Discord usernames are never saved in it: only a keyed fingerprint of each Game ID is kept (`sheet-sync/players.json`), which can't be turned back into the ID. Look them up in the spreadsheet itself.
 - The refresh changes teams only. The bracket is left as it is; if teams were added or removed, the result says so and the draw should be redone.
 
-**How the logins work.** There is no server to check passwords, so each login holds a copy of one GitHub token, encrypted with that login's password (`static-site/admin-logins.json`, made by `scripts/make-logins.js`; PBKDF2 with 600,000 rounds, then AES-256-GCM). Only the right password unlocks it, in the browser. The token has one permission, **Actions: Read and write**, so it can only start this repository's jobs (refresh, logo); it cannot change the site's files or code. Use long random passwords, since the encrypted file is public. To take a login away, remove it from `ADMIN_LOGINS` and run "Set up admin logins" again; if you think a password leaked, also create a new token (step 4) and delete the old one on GitHub.
+**How the logins work.** There is no server to check passwords, so each login holds a copy of one GitHub token, encrypted with that login's password (`static-site/admin-logins.json`, made by `scripts/make-logins.js`; PBKDF2 with 1,000,000 rounds, then AES-256-GCM). Only the right password unlocks it, in the browser. The token has one permission, **Actions: Read and write**, so it can only start this repository's jobs (refresh, logo); it cannot change the site's files or code. Use random passwords of at least 8 characters (not names, words or dates), since the encrypted file is public. To take a login away, remove it from `ADMIN_LOGINS` and run "Set up admin logins" again; if you think a password leaked, also create a new token (step 4) and delete the old one on GitHub.
 
 **One-time setup** (needs an admin of this repository)
 
@@ -170,7 +170,7 @@ This is how the tournament site runs today: free, on GitHub Pages. It has no ser
    - `GOOGLE_SERVICE_ACCOUNT_JSON`: everything in the downloaded `.json` key file.
    - `SHEET_ID`: the long ID in the spreadsheet's address, between `/d/` and `/edit`.
    - `ADMIN_TOKEN`: the token from step 3.
-   - `ADMIN_LOGINS`: the moderator logins, one per line, `username password` (for example `mod01 Abcd-Efgh-Jkmn-Pqrs`).
+   - `ADMIN_LOGINS`: the moderator logins, one per line, `username password` (for example `DFMENA1 k7Qm2xRp`).
 5. **Create the logins:** **Actions → Set up admin logins → Run workflow**. After about 2 minutes, the logins work on the site. Run it again whenever you change `ADMIN_LOGINS` or `ADMIN_TOKEN`.
 6. Sign in on the site and press **Refresh Data from tournament spreadsheet**.
 
