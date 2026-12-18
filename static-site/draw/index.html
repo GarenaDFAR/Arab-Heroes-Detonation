@@ -192,6 +192,9 @@ pre{margin-top:14px;max-height:300px;overflow:auto;background:#0b0907;border:1px
 {
 const TEAMS=[["gf","SAO"],["rkg","RKG"],["ic","IC (GST)"],["mms","MMS"],["kod","KOD"],["no","NO"],["istf","ISTF"],["rg","RG"],["sr","SR"],["knz","KnZ"],["sn","SN"],["sa","SA"],["mvz","MVZ"],["iq","IQ"],["wf","WF"],["isfc","ISFC"],["kgb","KGB"],["cnt","CNT"],["pht","PHT"],["pht2","PHT 2"],["gfa","GFA"],["kodl","KODL"]].map(([k,n])=>({k,n,src:`logos/${k}.webp`}));
 const T=Object.fromEntries(TEAMS.map(t=>[t.k,t]));
+// the team list a saved draw belongs to: a draw saved with another list (a team added or removed since) is dropped
+const TK=TEAMS.map(t=>t.k).join(",");
+const saved=k=>{try{const d=JSON.parse(localStorage.getItem(k)||"null");return d&&d.tk===TK?d:null}catch(e){return null}};
 let KEY="ahd-draw-v1";const DOC="live/draw",SKEY=new URLSearchParams(location.search).has("test")?"ahd-site-draw-test-v1":"ahd-site-draw-v1";
 const D={p:["DEC 19","19 ديسمبر"],r:["DEC 20","20 ديسمبر"],q:["DEC 21","21 ديسمبر"],s:["DEC 22","22 ديسمبر"],f:["DEC 23","23 ديسمبر"]};
 const $=id=>document.getElementById(id);
@@ -218,7 +221,7 @@ const pool=()=>S.conf.filter(k=>!S.picks.includes(k));
 async function commit(){
  S.rev=(S.rev|0)+1;
  if(LIVE){try{await db.doc(DOC).set({conf:S.conf,picks:S.picks,started:S.started,rev:S.rev,at:Date.now()})}catch(e){toast("Could not save: "+(e&&e.code||"error")+". Only moderators can run the draw.")}}
- else{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+ else{try{localStorage.setItem(KEY,JSON.stringify({...S,tk:TK}))}catch(e){}}
 }
 function apply(d){
  const c=clean(d)||{conf:TEAMS.map(t=>t.k),picks:[],started:false,rev:0};
@@ -512,7 +515,7 @@ async function boot(){
  build();
  // On the tournament site only a signed-in admin (the site's Admin page, same browser tab) runs the draw; visitors watch.
  if(SITE){KEY=SKEY;CTL=siteAdmin();
-  if(CTL&&!TEST){try{apply(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(e){}
+  if(CTL&&!TEST){apply(saved(KEY));
    try{const p=JSON.parse(localStorage.getItem(KEY+":pub")||"null");if(p&&S.locked)PUB=p.state==="done"?p:{state:"idle",msg:"If you already pressed Lock, the official draw appears here within a few minutes. If it doesn’t, press Publish again.",url:p.url||""}}catch(e){}
   }else paint();
   if(TEST){document.title="TEST DRAW · "+document.title;const b=document.createElement("div");b.textContent="TEST DRAW · NOT PUBLISHED · قرعة تجريبية";b.style.cssText="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:40;background:#7a1c24;color:#fff;font:700 15px CP,CH,sans-serif;padding:6px 16px;letter-spacing:.06em";document.body.appendChild(b);if(!CTL)toast("Sign in on the Admin page in this same tab first.");return}
