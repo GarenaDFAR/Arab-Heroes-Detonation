@@ -1,0 +1,62 @@
+# Refresh teams and players from the Tournament Teams tab, then republish the site.
+# Started by the Admin page of the site (or by hand: Actions → "Refresh teams from the spreadsheet" → Run workflow).
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   GOOGLE_SERVICE_ACCOUNT_JSON   the Google service account key file's contents
+#   SHEET_ID                      the spreadsheet's ID (between /d/ and /edit in its address)
+name: Refresh teams from the spreadsheet
+run-name: "Refresh teams from the spreadsheet ${{ inputs.request_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_removals:
+        description: Apply even if more than half of the teams would be removed
+        type: boolean
+        default: false
+      request_id:
+        description: Set by the Admin page so it can follow this run (leave empty)
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sheet-sync
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Read the spreadsheet and update the teams
+        id: sync
+        run: node --disable-warning=ExperimentalWarning scripts/sheet-sync.js
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          CONFIRM_REMOVALS: ${{ inputs.confirm_removals }}
+          REQUEST_ID: ${{ inputs.request_id }}
+      - name: Save the result and republish the site
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add static-site/state.json sheet-sync/
+          if git diff --cached --quiet; then echo "Nothing to save."; exit 0; fi
+          git commit -q -m "Refresh teams from the tournament spreadsheet"
+          for i in 1 2 3; do
+            if git pull --rebase -q origin main && git push -q origin HEAD:main; then pushed=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          if [ -z "$pushed" ]; then echo "::error::Could not save the refresh (the site changed at the same time). Run the refresh again."; exit 1; fi
+          # A push made by this job does not start other workflows, so start the site publish here.
+          gh workflow run pages.yml --ref main

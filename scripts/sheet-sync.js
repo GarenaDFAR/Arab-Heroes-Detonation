@@ -1,0 +1,105 @@
+// Refresh the GitHub Pages copy from the Tournament Teams tab. Run by .github/workflows/sheet-sync.yml.
+//
+//   GOOGLE_SERVICE_ACCOUNT_JSON, SHEET_ID   GitHub Actions secrets (see README)
+//   CONFIRM_REMOVALS=true                   go ahead when more than half of the teams would be removed
+//
+// It loads static-site/state.json into a temporary database, runs the same refresh as the server
+// (server/sync-run.js), and writes the result back to static-site/state.json. The repository is public, so
+// Game IDs and Discord usernames are never written: players are matched by a keyed fingerprint of their Game ID
+// (sheet-sync/players.json), which can't be turned back into the ID without the Google key.
+// The outcome is written to sheet-sync/status.json for the site's Admin page.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const STATE = path.join(ROOT, 'static-site', 'state.json');
+const KEYS = path.join(ROOT, 'sheet-sync', 'players.json');
+const STATUS = path.join(ROOT, 'sheet-sync', 'status.json');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sheet-sync-'));
+process.env.SEED_FROM_STATIC = '1';
+
+const by = process.env.GITHUB_ACTOR || null;
+const requestId = process.env.REQUEST_ID || null;
+const writeJson = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`); };
+const status = (data) => writeJson(STATUS, { requestId, by, at: new Date().toISOString(), ...data });
+
+let exitCode = 0;
+try {
+  const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
+  const { seedFromStatic } = await import('../server/seed.js');
+  const { publicState, HttpError } = await import('../server/tournament.js');
+  const { fetchSheetValues, SheetError } = await import('../server/sheets.js');
+  const { syncTeamsFromValues } = await import('../server/sync-run.js');
+
+  // Fingerprint key: a separate secret if set, otherwise derived from the Google key (already a secret).
+  const secret = process.env.SHEET_SYNC_KEY || (() => {
+    try { return JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '{}').private_key || ''; } catch { return ''; }
+  })();
+  if (!secret && !process.env.SHEET_VALUES_FILE) throw new SheetError('Google Sheets is not connected yet. Add the GOOGLE_SERVICE_ACCOUNT_JSON secret to the repository (Settings → Secrets and variables → Actions).');
+  const hashId = (id) => crypto.createHmac('sha256', `arab-heroes-sheet-sync:${secret || 'dev'}`).update(String(id)).digest('hex').slice(0, 24);
+
+  const before = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+  seedFromStatic();
+  const saved = fs.existsSync(KEYS) ? JSON.parse(fs.readFileSync(KEYS, 'utf8')) : { links: {}, players: {} };
+  kvSet('sheetTeamLinks', saved.links || {});
+  for (const t of getTeams()) {
+    updateTeam(t.id, { ...t, roster: t.roster.map((p) => ({ ...p, uid: saved.players?.[p.id] || '' })) });
+  }
+
+  let last = null;
+  try {
+    const values = await fetchSheetValues();
+    last = syncTeamsFromValues(values, { confirmRemovals: process.env.CONFIRM_REMOVALS === 'true', hashId, keepDiscord: false, by });
+  } catch (e) {
+    if (!(e instanceof HttpError && e.data?.needsConfirm)) throw e;
+    status({ ok: false, needsConfirm: true, error: e.message, summary: e.data.summary });
+    console.log(`Not applied: ${e.message}`);
+  }
+  if (last) {
+
+  // Back to the static copy. Only the teams change: settings, brackets and the rest stay exactly as they were
+  // (the bracket is filled by the live draw, not by the refresh). Images go back inline, as before.
+  const mime = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+  const inline = (v) => {
+    const m = /^\/uploads\/([a-f0-9-]{36})\.(png|jpg|webp)$/.exec(v || '');
+    return m ? `data:${mime[m[2]]};base64,${fs.readFileSync(path.join(UPLOAD_DIR, `${m[1]}.${m[2]}`)).toString('base64')}` : v;
+  };
+  const fresh = publicState(before.version);
+  const old = new Map(before.teams.map((t) => [t.id, t]));
+  const teams = fresh.teams.map((t) => {
+    const o = old.get(t.id);
+    return {
+      ...t,
+      country: t.country || (o ? o.country : null) || null,
+      logo: inline(t.logo),
+      roster: t.roster.map((p) => ({ ...p, photo: inline(p.photo) })),
+    };
+  });
+  const after = { ...before, teams, counts: fresh.counts };
+  fs.writeFileSync(STATE, JSON.stringify(after));
+  const changedTeams = new Set(teams.map((t) => t.id)).size !== new Set(before.teams.map((t) => t.id)).size
+    || teams.some((t) => !old.has(t.id)) || before.teams.some((t) => !teams.some((x) => x.id === t.id));
+  if (changedTeams) last.warnings.push('The list of teams changed. The bracket was not changed by this refresh: redo the team draw so the bracket matches the new teams.');
+
+  const players = {};
+  for (const t of getTeams()) for (const p of t.roster) if (p.uid) players[p.id] = p.uid;
+  const links = JSON.parse(db.prepare("SELECT value FROM kv WHERE key = 'sheetTeamLinks'").get()?.value || '{}');
+  writeJson(KEYS, { note: 'Written by scripts/sheet-sync.js. Player id → keyed fingerprint of the Game ID (not the ID itself), and spreadsheet team name → team id.', links, players });
+  status(last);
+  console.log(`Refreshed: ${last.teamsUpdated} teams updated, ${last.teamsAdded} added, ${last.teamsRemoved} removed; players ${last.playersAdded} added, ${last.playersUpdated} updated, ${last.playersRemoved} removed, ${last.playersMoved} moved.`);
+  if (last.warnings.length) console.log(`To check in the spreadsheet:\n- ${last.warnings.join('\n- ')}`);
+  }
+} catch (e) {
+  const known = e?.constructor?.name === 'SheetError' || e?.constructor?.name === 'HttpError';
+  const message = known ? e.message : 'The refresh failed because of an unexpected error. Nothing was changed.';
+  if (!known) console.error(e);
+  status({ ok: false, error: message });
+  console.log(`Failed: ${message}`);
+  exitCode = 1;
+} finally {
+  fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+}
+process.exit(exitCode);

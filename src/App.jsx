@@ -42,6 +42,9 @@ function SharedDraw({ broadcast }) {
 }
 
 const StaffApp = SNAPSHOT ? null : lazy(() => import('./staff/StaffApp.jsx'));
+// The GitHub Pages copy has no server: its admin page works through GitHub (see src/lib/github.js).
+const GitHubAdmin = SNAPSHOT ? lazy(() => import('./pages/GitHubAdmin.jsx')) : null;
+const AdminPage = () => <Suspense fallback={<Loading />}><GitHubAdmin /></Suspense>;
 
 const ROUTES = [
   ['/', Home],
@@ -55,6 +58,7 @@ const ROUTES = [
   ['/rules', Rules],
   ['/register', Register],
   ['/draw', SNAPSHOT ? SharedDraw : DrawPage],
+  ...(SNAPSHOT ? [['/admin', AdminPage]] : []),
 ].filter(([p]) => !(SNAPSHOT && p === '/register'));
 
 function NotFound() {

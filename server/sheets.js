@@ -132,7 +132,7 @@ function cleanDiscord(raw, where, warn) {
     v = kept[0] || '';
   }
   v = v.replace(/^@+/, '');
-  if (v && !/^[a-z0-9_.]{2,32}$/i.test(v)) warn(`${where}: “${v}” does not look like a Discord username.`);
+  if (v && !/^[a-z0-9_.]{2,32}$/i.test(v)) warn(`${where}: the Discord username does not look valid (only letters, numbers, _ and . are allowed, no spaces).`);
   return v.slice(0, 40);
 }
 
@@ -163,7 +163,7 @@ export function parseTeamsSheet(values) {
         const where = `${name || 'Unnamed team'} · ${slot}${ign ? ` (${ign})` : ''}`;
         if (!ign) { warn(`${where}: has a Game ID but no player name, so it was skipped.`); continue; }
         if (!gameId) warn(`${where}: has no Game ID.`);
-        else if (!/^\d{6,24}$/.test(gameId)) warn(`${where}: Game ID “${gameId}” is not a number of 6–24 digits.`);
+        else if (!/^\d{6,24}$/.test(gameId)) warn(`${where}: the Game ID is not a number of 6–24 digits.`);
         if (ign.length > MAX_IGN) { warn(`${where}: the player name is longer than ${MAX_IGN} characters and was shortened.`); ign = ign.slice(0, MAX_IGN); }
         players.push({
           gameId: gameId.slice(0, 24), ign, discord: cleanDiscord(rows[k][c + 3], where, warn),
@@ -187,7 +187,7 @@ export function parseTeamsSheet(values) {
     for (const p of t.players) {
       if (!p.gameId) continue;
       const prev = byId.get(p.gameId);
-      if (prev) warn(`Game ID ${p.gameId} is used twice: “${prev.p.ign}” (${prev.t.name}) and “${p.ign}” (${t.name}).`);
+      if (prev) warn(`The same Game ID is used twice: “${prev.p.ign}” (${prev.t.name}) and “${p.ign}” (${t.name}).`);
       else byId.set(p.gameId, { t, p });
     }
   }
@@ -197,7 +197,7 @@ export function parseTeamsSheet(values) {
       if (!p.discord) continue;
       const k = p.discord.toLowerCase();
       const prev = byDiscord.get(k);
-      if (prev) warn(`Discord username “${p.discord}” is used twice: “${prev.p.ign}” (${prev.t.name}) and “${p.ign}” (${t.name}).`);
+      if (prev) warn(`The same Discord username is used twice: “${prev.p.ign}” (${prev.t.name}) and “${p.ign}” (${t.name}).`);
       else byDiscord.set(k, { t, p });
     }
   }
@@ -311,7 +311,8 @@ export function planSync({ current, sheet, links = {}, lockedTeamIds = new Set()
   const updates = [];
   const creates = [];
   const nextLinks = {};
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const canon = (r) => r.map((p) => [p.id, p.ign, p.uid || '', p.discord || '', p.photo || null, p.cls || null, !!p.captain, !!p.sub]);
+  const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   for (const st of sheet) {
     const team = match.get(st);
     const roster = newRosters.get(st);

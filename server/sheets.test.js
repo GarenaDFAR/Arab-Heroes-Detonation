@@ -45,10 +45,11 @@ assert.equal(echo.players[0].discord, '', 'a phone number alone is dropped');
 assert.equal(echo.players[1].discord, 'x_i_o', 'the username part is kept, the phone number dropped');
 assert.equal(echo.players[2].discord, 'moved', 'a leading @ is removed');
 assert.ok(parsed.warnings.some((w) => /phone number/.test(w)));
-assert.ok(parsed.warnings.some((w) => /Game ID 66000000001 is used twice/.test(w)));
-assert.ok(parsed.warnings.some((w) => /Game ID 110000000000 is used twice/.test(w)), 'the same Game ID in two teams is reported');
-assert.ok(parsed.warnings.some((w) => /Discord username “fox1” is used twice/.test(w)));
+assert.ok(parsed.warnings.some((w) => /same Game ID is used twice: “FOX One” \(FOX\) and “FOX Dup”/.test(w)));
+assert.ok(parsed.warnings.some((w) => /same Game ID is used twice: “GF\(ALPHA\) P0” \(GF\(ALPHA\)\) and “Moved Guy” \(ECHO\)/.test(w)), 'the same Game ID in two teams is reported');
+assert.ok(parsed.warnings.some((w) => /same Discord username is used twice/.test(w)));
 assert.ok(!JSON.stringify(parsed.teams).includes('+90'), 'no phone number survives');
+assert.ok(!parsed.warnings.some((w) => /\d{8,}|fox1|x_i_o/.test(w)), 'warnings never contain Game IDs or Discord names');
 
 // ---------------------------------------------------------------- first sync against the site's teams
 let nextId = 0;

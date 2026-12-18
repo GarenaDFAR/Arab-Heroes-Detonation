@@ -231,7 +231,7 @@ export function Footer() {
             <SocialLinks settings={settings} />
             {settings.streamUrl && <a href={settings.streamUrl} target="_blank" rel="noreferrer">{t('Live stream')}</a>}
             <Link to="/rules">{t('Rules')}</Link>
-            {!SNAPSHOT && <Link to="/staff">{t('Staff sign in')}</Link>}
+            {SNAPSHOT ? <Link to="/admin">{t('Admin')}</Link> : <Link to="/staff">{t('Staff sign in')}</Link>}
           </div>
         </div>
       </div>

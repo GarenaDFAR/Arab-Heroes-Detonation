@@ -43,7 +43,14 @@ function loadImage(file) {
  * Resize in the browser (so uploads stay small and square), then upload.
  * fit 'contain' keeps logos whole with transparency; 'cover' crops photos to fill.
  */
-export async function uploadImage(file, { size = 512, fit = 'contain', width, height } = {}) {
+export async function uploadImage(file, opts = {}) {
+  const data = await resizeImage(file, opts);
+  const r = await api('/upload', { method: 'POST', body: { data } });
+  return r.url;
+}
+
+/** Resize an image file in the browser and return it as a data URL (WEBP, or PNG where WEBP isn't supported). */
+export async function resizeImage(file, { size = 512, fit = 'contain', width, height } = {}) {
   if (!file || !file.type.startsWith('image/')) throw new Error(tr('Choose an image file (PNG, JPG or WEBP)'));
   if (file.size > 20 * 1024 * 1024) throw new Error(tr('That image is larger than 20 MB'));
   const img = await loadImage(file);
@@ -59,6 +66,5 @@ export async function uploadImage(file, { size = 512, fit = 'contain', width, he
   ctx.drawImage(img, (CW - dw) / 2, (CH - dh) / 2, dw, dh);
   let data = canvas.toDataURL('image/webp', 0.88);
   if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/png');
-  const r = await api('/upload', { method: 'POST', body: { data } });
-  return r.url;
+  return data;
 }

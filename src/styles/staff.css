@@ -205,3 +205,26 @@
   .player-row.has-discord { grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'ph nm nm' 'ph fl fl' 'ph id dc' 'ph cl cl'; }
   .player-row.has-discord > :nth-child(6) { justify-content: flex-start; }
 }
+
+/* ---------- admin page of the GitHub Pages copy ---------- */
+.gha-login { display: grid; place-items: center; min-height: 60vh; }
+.gha-login .login-card { width: min(480px, 100%); }
+.gha-help { font-size: 13px; color: var(--text-2); border: 1px solid var(--line-2); padding: 10px 12px; }
+.gha-help summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.gha-help ol { margin: 10px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+.gha-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: var(--panel); border: 1px solid var(--line-2); }
+.gha-avatar { border-radius: 50%; border: 1px solid var(--line-3); }
+.gha-steps { list-style: none; margin: 0; padding: 12px 14px; border: 1px solid var(--line-2); background: rgba(226, 196, 143, 0.04); display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.gha-steps li { display: flex; align-items: center; gap: 8px; color: var(--text-3); }
+.gha-steps li.now { color: var(--text); font-weight: 600; }
+.gha-steps li.done { color: var(--ok); }
+.gha-steps .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line-3); flex: none; }
+.gha-logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.gha-logo { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px; background: #0d0b09; border: 1px solid var(--line); color: var(--text); cursor: pointer; min-width: 0; }
+.gha-logo:hover:not(:disabled) { border-color: var(--gold); }
+.gha-logo:disabled { cursor: not-allowed; opacity: 0.6; }
+.gha-logo .img { position: relative; display: grid; place-items: center; }
+.gha-logo .over { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); color: var(--gold-hi); opacity: 0; transition: opacity 0.15s; }
+.gha-logo:hover:not(:disabled) .over, .gha-logo .over:has(.spinner) { opacity: 1; }
+.gha-logo b { font-size: 12.5px; max-width: 100%; }
+.gha-logo small.ok { color: var(--ok); font-size: 11px; }

@@ -24,7 +24,8 @@ import { DEFAULT_SETTINGS, SETTINGS_KEYS, CONTENT_KEYS, CLASSES } from './defaul
 import { COUNTRY_CODES } from '../shared/countries.js';
 import { saveImage } from './images.js';
 import { seedFromStatic } from './seed.js';
-import { fetchSheetValues, parseTeamsSheet, planSync, sheetConfig, SheetError } from './sheets.js';
+import { fetchSheetValues, sheetConfig, SheetError } from './sheets.js';
+import { syncTeamsFromValues } from './sync-run.js';
 
 const DEV = process.argv.includes('--dev');
 const PORT = Number(process.env.PORT) || 3000;
@@ -655,49 +656,24 @@ app.post('/api/admin/reset', requireAdmin, wrap((req) => {
 app.get('/api/admin/sheet-sync', requireAdmin, wrap(() => ({ config: sheetConfig(), last: kvGet('sheetSync', null) })));
 
 let syncing = false;
-app.post('/api/admin/sheet-sync', requireAdmin, async (req, res, next) => {
+app.post('/api/admin/sheet-sync', requireAdmin, async (req, res) => {
   if (syncing) return res.status(409).json({ error: 'A refresh is already running. Wait for it to finish.' });
   syncing = true;
-  const at = now();
   const fail = (status, message, extra = {}) => {
-    const last = { ok: false, at, by: req.user.username, error: message };
+    const last = { ok: false, at: now(), by: req.user.username, error: message };
     kvSet('sheetSync', last);
     audit(actor(req), 'sheet.sync.failed', message);
     res.status(status).json({ error: message, last, ...extra });
   };
   try {
-    assertNoRunningDraw();
     const values = await fetchSheetValues();
-    const parsed = parseTeamsSheet(values);
-    if (!parsed.teams.length) return fail(422, 'No teams were found in the Tournament Teams tab. Check that the tab still has the “User Type / Game ID / Player Name / Discord Username” blocks. Nothing was changed.');
-    const current = getTeams();
-    const locked = new Set(getStages().filter((st) => st.status !== 'setup').flatMap((st) => st.seeding));
-    const plan = planSync({ current, sheet: parsed.teams, links: kvGet('sheetTeamLinks', {}), lockedTeamIds: locked });
-    const active = current.filter((x) => ['approved', 'pending'].includes(x.status)).length;
-    if (plan.summary.teamsRemoved > 0 && plan.summary.teamsRemoved * 2 > active && !req.body?.confirmRemovals) {
-      syncing = false;
-      return res.status(409).json({
-        error: `This refresh would remove ${plan.summary.teamsRemoved} of ${active} teams because they are not in the spreadsheet. Nothing was changed.`,
-        needsConfirm: true, summary: plan.summary,
-      });
-    }
-    tx(() => {
-      for (const u of plan.updates) updateTeam(u.id, { ...getTeam(u.id), roster: u.roster, status: u.status });
-      for (const c of plan.creates) {
-        const id = insertTeam({ name: c.name, tag: c.tag, roster: c.roster, status: 'approved', notes: 'Added from the tournament spreadsheet' });
-        plan.links[c.key] = id;
-      }
-      kvSet('sheetTeamLinks', plan.links);
-    });
-    syncStages();
-    const warnings = [...parsed.warnings, ...plan.warnings];
-    const last = { ok: true, at, by: req.user.username, ...plan.summary, warnings };
+    const last = syncTeamsFromValues(values, { confirmRemovals: !!req.body?.confirmRemovals, by: req.user.username });
     kvSet('sheetSync', last);
-    const s = plan.summary;
-    audit(actor(req), 'sheet.sync', `${s.teamsUpdated} teams updated, ${s.teamsAdded} added, ${s.teamsRemoved} removed; players ${s.playersAdded} added, ${s.playersUpdated} updated, ${s.playersRemoved} removed`);
+    audit(actor(req), 'sheet.sync', `${last.teamsUpdated} teams updated, ${last.teamsAdded} added, ${last.teamsRemoved} removed; players ${last.playersAdded} added, ${last.playersUpdated} updated, ${last.playersRemoved} removed`);
     changed();
     res.json({ last });
   } catch (e) {
+    if (e instanceof HttpError && e.data?.needsConfirm) return res.status(409).json({ error: e.message, ...e.data });
     if (e instanceof SheetError) return fail(502, e.message);
     if (e instanceof HttpError) return fail(e.status, e.message);
     console.error(e);

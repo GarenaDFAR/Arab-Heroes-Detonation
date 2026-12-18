@@ -111,7 +111,7 @@ All data lives in one folder: the database plus uploaded images. **It must be on
 
 Use HTTPS in production. Railway and Render provide it automatically.
 
-### 4a. Step by step: Render + Google Sheets
+### 4a. Step by step: Render + Google Sheets (full server, optional)
 
 **1. Let the server read the spreadsheet (Google Cloud, free)**
 
@@ -148,6 +148,29 @@ How a refresh works:
 
 **The GitHub Pages copy** keeps working but does not change when you refresh: it only shows `static-site/state.json`. Once the Render site is live, share its address instead, and you can turn GitHub Pages off in **Settings → Pages**.
 
+### GitHub Pages site with an Admin page (no server)
+
+This is how the tournament site runs today: free, on GitHub Pages. It has no server, so GitHub does the admin work:
+
+- **Visitors** see the whole site with no sign-in.
+- **Admins** open **Admin** in the footer (`…/#/admin`) and sign in with a GitHub access token from an account that has write access to this repository. Anyone else is refused by GitHub.
+- **Refresh Data from tournament spreadsheet** starts the GitHub Actions job `.github/workflows/sheet-sync.yml`. It reads the `Tournament Teams` tab with the Google key kept in the repository's secrets, updates the teams in `static-site/state.json`, and republishes the site. The page shows each step and the result (teams updated, players added, updated and removed, things to fix in the sheet). The site shows the changes after about 2 minutes.
+- **Team logos**: click a logo on the Admin page to replace it. It is saved straight to the repository and appears after about 2 minutes.
+- Players are matched by Game ID, but the repository is public, so Game IDs and Discord usernames are never saved in it: only a keyed fingerprint of each Game ID is kept (`sheet-sync/players.json`), which can't be turned back into the ID. Look them up in the spreadsheet itself.
+- The refresh changes teams only. The bracket is left as it is; if teams were added or removed, the result says so and the draw should be redone.
+
+**One-time setup**
+
+1. **Google (free):** follow step 1 of section 4a below (enable the Google Sheets API, create a service account, download its JSON key, share the spreadsheet with the service account's email as Viewer).
+2. **Repository secrets:** in this repository on GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`: everything in the downloaded `.json` key file.
+   - `SHEET_ID`: the long ID in the spreadsheet's address, between `/d/` and `/edit`.
+3. **Workflow permissions:** **Settings → Actions → General → Workflow permissions**: choose **Read and write permissions** and save. (In an organization, the organization's own Actions settings may need to allow it too.)
+4. **Each admin's token:** on GitHub, **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Resource owner: the owner of this repository. Repository access: **Only select repositories** → this repository. Permissions: **Actions: Read and write**, **Contents: Read and write**. Copy the token and paste it on the site's Admin page. The token stays in that browser tab and is forgotten on sign-out. If the organization requires approval for fine-grained tokens, an owner approves it under the organization's **Settings → Personal access tokens**.
+5. Open the site's Admin page, sign in and press **Refresh Data from tournament spreadsheet**.
+
+You can also start a refresh without the site: **Actions → Refresh teams from the spreadsheet → Run workflow**.
+
 ### View-only copy on GitHub Pages
 
 GitHub Pages can host the view-only version: brackets, schedule, teams, rules and the draw page, with no staff sign-in, live updates or registration.
@@ -171,7 +194,9 @@ To let a friend push changes, add them in **Settings → Collaborators**.
 | Path | What's inside |
 | --- | --- |
 | `server/` | Express server: API, sign-in, live updates, draw, demo data |
-| `server/sheets.js` | Reads the Tournament Teams tab and works out each refresh. Tests: `npm run test:sheets` |
+| `server/sheets.js`, `server/sync-run.js` | Read the Tournament Teams tab and apply a refresh (server and GitHub). Tests: `npm run test:sheets` |
+| `scripts/sheet-sync.js` | The refresh as run by GitHub Actions for the GitHub Pages site |
+| `src/pages/GitHubAdmin.jsx`, `src/lib/github.js` | Admin page of the GitHub Pages site (sign-in with a GitHub token, refresh, logos) |
 | `shared/engine.js` | Bracket engine: single and double elimination, groups, Swiss, standings, tiebreakers. Tests: `npm run test:engine` |
 | `src/pages/` | Public pages |
 | `src/staff/` | Staff area (moderators and admins) |
