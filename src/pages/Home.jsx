@@ -102,7 +102,7 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="wrap">
+      <div className="wrap" style={{ paddingBottom: 80 }}>
         {live.length > 0 && (
           <section className="section" style={{ marginTop: 10 }}>
             <div className="section-head"><h2 className="section-title"><span className="live-dot" style={{ display: 'inline-block', marginInlineEnd: 12, verticalAlign: 'middle' }} />{t('Live now')}</h2></div>
