@@ -916,6 +916,16 @@ export const AR = {
   '@{u} does not have write access to {repo}. Only the site’s administrators can sign in.': 'الحساب ‎@{u} لا يملك صلاحية التعديل على {repo}. يمكن لمشرفي الموقع فقط تسجيل الدخول.',
   'This token is not allowed to do that on the repository. Check that it has access to it with Contents and Actions set to “Read and write”. (GitHub: {m})': 'هذا الرمز لا يملك صلاحية القيام بذلك على المستودع. تأكد أنه يصل إلى المستودع وأن Contents و Actions مضبوطان على “Read and write”. (GitHub: {m})',
   'GitHub answered with an error ({s}). {m}': 'أعاد GitHub خطأً ({s}). {m}',
+  'Signing in…': 'جارٍ تسجيل الدخول…',
+  'Wrong username or password.': 'اسم المستخدم أو كلمة المرور غير صحيحة.',
+  'Admin logins are not set up yet.': 'لم يتم إعداد حسابات المشرفين بعد.',
+  'The site’s GitHub token has expired or was revoked. Ask the site owner to renew it.': 'انتهت صلاحية رمز GitHub الخاص بالموقع أو أُلغي. اطلب من مالك الموقع تجديده.',
+  'GitHub refused this action. The site’s token may be missing the “Actions: Read and write” permission. (GitHub: {m})': 'رفض GitHub هذا الإجراء. ربما ينقص رمز الموقع صلاحية “Actions: Read and write”. (GitHub: {m})',
+  'GitHub did not start the job. Try again in a minute.': 'لم يبدأ GitHub المهمة. حاول مجدداً بعد دقيقة.',
+  'Another change is being saved. Wait until it finishes, then try again.': 'هناك تغيير آخر قيد الحفظ. انتظر حتى ينتهي ثم حاول مجدداً.',
+  'This image is too detailed to save. Try a simpler PNG or a smaller file.': 'هذه الصورة كبيرة جداً للحفظ. جرّب ملف PNG أبسط أو أصغر.',
+  'Saving the logo failed on GitHub. Try again, or open the Actions tab on GitHub for details.': 'فشل حفظ الشعار على GitHub. حاول مجدداً أو افتح تبويب Actions على GitHub للتفاصيل.',
+  'Saving…': 'جارٍ الحفظ…',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

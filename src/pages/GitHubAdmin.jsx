@@ -1,25 +1,25 @@
-// Admin page of the GitHub Pages copy. Admins sign in with a GitHub token (write access to the repository),
-// refresh teams and players from the tournament spreadsheet, and change team logos. Visitors never see the tools:
-// without a valid token this page only shows the sign-in form, and GitHub refuses any change anyway.
+// Admin page of the GitHub Pages copy. Moderators sign in with the username and password the site owner gave them,
+// then refresh teams and players from the tournament spreadsheet and change team logos. Visitors never see the
+// tools: without a valid login this page only shows the sign-in form, and GitHub refuses any job anyway.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLang } from '../lib/i18n.jsx';
 import { useData } from '../lib/data.jsx';
 import { Link } from '../lib/router.jsx';
 import { resizeImage } from '../lib/api.js';
-import { TeamLogo } from '../components/brand.jsx';
+import { TeamLogo, AdminIcon } from '../components/brand.jsx';
 import { Field, useConfirm, useToast } from '../components/ui.jsx';
 import { fmtStamp } from '../lib/time.js';
 import {
-  siteRepo, tokenStore, signIn, readFile, commitFile, startRefresh, findRun, getRun, latestPublish, refreshRunning, sleep,
+  siteRepo, session, passwordSignIn, readFile, startWorkflow, waitRun, latestPublish, siteJobRunning, sleep,
 } from '../lib/github.js';
 import {
-  RefreshCw, FileSpreadsheet, Alert, CircleCheck, ExternalLink, LogOut, Lock, ImagePlus, ShieldCheck, Search,
+  RefreshCw, FileSpreadsheet, Alert, CircleCheck, ExternalLink, LogOut, ImagePlus, ShieldCheck, Search, Eye,
 } from '../icons.js';
 
 // ---------------------------------------------------------------- sign in
 function SignIn({ repo, onSignedIn }) {
   const { t } = useLang();
-  const [token, setToken] = useState('');
+  const [f, setF] = useState({ username: '', password: '' });
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
@@ -27,34 +27,26 @@ function SignIn({ repo, onSignedIn }) {
     setErr(null);
     setBusy(true);
     try {
-      const user = await signIn(token.trim(), repo);
-      tokenStore.set(token.trim());
-      onSignedIn(user, token.trim());
+      const s = await passwordSignIn(f.username, f.password, repo);
+      session.set(s);
+      onSignedIn(s);
     } catch (e2) { setErr(t(e2.key || e2.message, e2.vars)); } finally { setBusy(false); }
   };
-  const [owner] = repo.split('/');
   return (
     <div className="gha-login">
       <form className="panel login-card topline stack" style={{ '--gap': '16px' }} onSubmit={submit}>
         <div className="row" style={{ '--gap': '12px' }}>
-          <span className="sync-ico"><Lock /></span>
+          <span className="admin-badge"><AdminIcon size={26} /></span>
           <div><div className="eyebrow">{t('Administrators only')}</div><h1 style={{ marginTop: 4, fontSize: 24 }}>{t('Admin sign in')}</h1></div>
         </div>
-        <p className="hint">{t('Sign in with a GitHub access token from an account that can edit the {repo} repository. Visitors don’t need to sign in.', { repo })}</p>
-        <Field label={t('GitHub access token')}>
-          <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false} dir="ltr" placeholder="github_pat_…" autoFocus />
+        <Field label={t('Username')}>
+          <input className="input" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" autoFocus />
+        </Field>
+        <Field label={t('Password')}>
+          <input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" dir="ltr" />
         </Field>
         {err && <div className="errbox">{err}</div>}
-        <button className="btn btn-gold btn-block" disabled={busy || token.trim().length < 20}>{busy ? <span className="spinner" style={{ width: 16, height: 16 }} /> : <ShieldCheck />}{t('Sign in')}</button>
-        <details className="gha-help">
-          <summary>{t('How do I get a token?')}</summary>
-          <ol>
-            <li>{t('Open')} <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer" className="link-inline">{t('GitHub → New fine-grained token')}<ExternalLink size={12} /></a></li>
-            <li>{t('Resource owner: {o}. Repository access: only {repo}.', { o: owner, repo })}</li>
-            <li>{t('Permissions → Repository: Actions “Read and write” and Contents “Read and write”.')}</li>
-            <li>{t('Generate the token, copy it and paste it here. It stays in this browser tab only and is forgotten when you sign out or close the tab.')}</li>
-          </ol>
-        </details>
+        <button className="btn btn-gold btn-block" disabled={busy || !f.username.trim() || !f.password}>{busy ? <span className="spinner" style={{ width: 16, height: 16 }} /> : <ShieldCheck />}{busy ? t('Signing in…') : t('Sign in')}</button>
         <Link to="/" className="btn btn-quiet btn-sm">{t('Back to the site')}</Link>
       </form>
     </div>
@@ -64,7 +56,7 @@ function SignIn({ repo, onSignedIn }) {
 // ---------------------------------------------------------------- spreadsheet refresh
 const STEP = { idle: 0, starting: 1, running: 2, publishing: 3, done: 4 };
 
-function RefreshPanel({ repo, token, onBusy }) {
+function RefreshPanel({ repo, token, user, onBusy }) {
   const { t, lang } = useLang();
   const toast = useToast();
   const confirm = useConfirm();
@@ -85,22 +77,10 @@ function RefreshPanel({ repo, token, onBusy }) {
     setErr(null);
     setRunUrl(null);
     setStep('starting');
-    const requestId = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     try {
-      let id = await startRefresh(repo, token, { confirmRemovals, requestId });
-      for (let i = 0; !id && i < 30 && alive.current; i++) {
-        await sleep(2000);
-        id = (await findRun(repo, token, requestId))?.id;
-      }
-      if (!id) throw new Error(t('GitHub did not start the refresh. Try again in a minute.'));
+      const { id, requestId } = await startWorkflow(repo, token, 'sheet-sync.yml', { confirm_removals: confirmRemovals, by: user });
       setStep('running');
-      let r;
-      for (;;) {
-        r = await getRun(repo, token, id);
-        setRunUrl(r.html_url);
-        if (r.status === 'completed' || !alive.current) break;
-        await sleep(4000);
-      }
+      const r = await waitRun(repo, token, id, (x) => setRunUrl(x.html_url));
       let status = null;
       try { status = JSON.parse(await readFile(repo, 'sheet-sync/status.json', token)); } catch { /* not written */ }
       const mine = status && status.requestId === requestId ? status : null;
@@ -178,7 +158,7 @@ function RefreshPanel({ repo, token, onBusy }) {
 
       {last === undefined ? <div className="spinner" /> : last && !busy && (last.ok ? (
         <div className="stack" style={{ '--gap': '10px' }}>
-          <div className="sync-result ok"><CircleCheck size={18} /><b>{t('Last refresh: successful')}</b><span className="dim">· {fmtStamp(last.at, lang)}{last.by ? ` · @${last.by}` : ''}</span></div>
+          <div className="sync-result ok"><CircleCheck size={18} /><b>{t('Last refresh: successful')}</b><span className="dim">· {fmtStamp(last.at, lang)}{last.by ? ` · ${last.by}` : ''}</span></div>
           <div className="sync-stats">
             <Stat k={t('Updated teams')} v={last.teamsUpdated} />
             <Stat k={t('New teams')} v={last.teamsAdded} />
@@ -209,13 +189,13 @@ function Stat({ k, v, tone }) {
 }
 
 // ---------------------------------------------------------------- team logos
-function LogosPanel({ repo, token, locked }) {
+function LogosPanel({ repo, token, user, locked }) {
   const { t } = useLang();
   const toast = useToast();
   const { state } = useData();
   const [q, setQ] = useState('');
   const [saving, setSaving] = useState(null); // team id
-  const [saved, setSaved] = useState({}); // team id → new logo (shown until the site republishes)
+  const [saved, setSaved] = useState({}); // team id → { logo, state } (shown until the site republishes)
   const input = useRef(null);
   const target = useRef(null);
 
@@ -225,24 +205,22 @@ function LogosPanel({ repo, token, locked }) {
     if (!file || !team) return;
     setSaving(team.id);
     try {
-      if (await refreshRunning(repo, token)) throw new Error(t('A spreadsheet refresh is running. Wait until it finishes, then change the logo.'));
-      const logo = await resizeImage(file, { size: 512, fit: 'contain' });
-      for (let attempt = 0; ; attempt++) {
-        const data = JSON.parse(await readFile(repo, 'static-site/state.json', token));
-        const tm = data.teams.find((x) => x.id === team.id);
-        if (!tm) throw new Error(t('Team not found'));
-        tm.logo = logo;
-        try {
-          await commitFile(repo, token, 'static-site/state.json', JSON.stringify(data), `Change the logo of ${tm.name}`);
-          break;
-        } catch (e) {
-          if (attempt >= 2 || ![409, 422].includes(e.status)) throw e;
-          await sleep(1500); // the site changed at the same moment: read it again and retry
-        }
+      if (await siteJobRunning(repo, token)) throw new Error(t('Another change is being saved. Wait until it finishes, then try again.'));
+      // GitHub limits what a job can receive, so the logo is made small enough to fit (under ~60 KB of text).
+      let logo = null;
+      for (const [size, q] of [[512, 0.85], [384, 0.85], [384, 0.7], [256, 0.8], [256, 0.6], [192, 0.6]]) {
+        logo = await resizeImage(file, { size, fit: 'contain', quality: q });
+        if (logo.length <= 60000) break;
       }
-      setSaved((s) => ({ ...s, [team.id]: logo }));
+      if (logo.length > 60000) throw new Error(t('This image is too detailed to save. Try a simpler PNG or a smaller file.'));
+      const { id } = await startWorkflow(repo, token, 'team-logo.yml', { team_id: String(team.id), logo, by: user });
+      setSaved((s) => ({ ...s, [team.id]: { logo, state: 'saving' } }));
+      const r = await waitRun(repo, token, id, null, 3000);
+      if (r.conclusion !== 'success') throw new Error(t('Saving the logo failed on GitHub. Try again, or open the Actions tab on GitHub for details.'));
+      setSaved((s) => ({ ...s, [team.id]: { logo, state: 'saved' } }));
       toast(t('Logo saved. It appears on the site in about 2 minutes.'), 'ok');
     } catch (e) {
+      setSaved((s) => { const n = { ...s }; if (n[team.id]?.state === 'saving') delete n[team.id]; return n; });
       toast(t(e.key || e.message, e.vars), 'error');
     } finally {
       setSaving(null);
@@ -264,11 +242,12 @@ function LogosPanel({ repo, token, locked }) {
         {teams.map((x) => (
           <button key={x.id} type="button" className="gha-logo" onClick={() => pick(x)} disabled={locked || saving != null} title={t('Change logo of {n}', { n: x.name })}>
             <span className="img">
-              <TeamLogo team={{ ...x, logo: saved[x.id] || x.logo }} size={64} />
+              <TeamLogo team={{ ...x, logo: saved[x.id]?.logo || x.logo }} size={64} />
               <span className="over">{saving === x.id ? <span className="spinner" style={{ width: 18, height: 18 }} /> : <ImagePlus />}</span>
             </span>
             <b className="ellipsis">{x.name}</b>
-            {saved[x.id] && <small className="ok">{t('Saved')}</small>}
+            {saved[x.id]?.state === 'saved' && <small className="ok">{t('Saved')}</small>}
+            {saved[x.id]?.state === 'saving' && <small className="dim">{t('Saving…')}</small>}
           </button>
         ))}
       </div>
@@ -281,40 +260,32 @@ function LogosPanel({ repo, token, locked }) {
 export default function GitHubAdmin() {
   const { t } = useLang();
   const repo = siteRepo();
-  const [token, setToken] = useState(() => tokenStore.get());
-  const [user, setUser] = useState(null);
-  const [checking, setChecking] = useState(!!token);
+  const [me, setMe] = useState(() => session.get());
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!token || user) return;
-    signIn(token, repo).then(setUser).catch(() => { tokenStore.clear(); setToken(''); }).finally(() => setChecking(false));
-  }, [token, user, repo]);
   useEffect(() => { document.title = `${t('Admin')} · Arab Heroes`; }, [t]);
 
-  const signOut = () => { tokenStore.clear(); setToken(''); setUser(null); };
+  const signOut = () => { session.clear(); setMe(null); };
 
   if (!repo) return <div className="wrap page"><div className="errbox">{t('The admin page only works on the published GitHub Pages site.')}</div></div>;
-  if (checking) return <div className="wrap page" style={{ display: 'grid', placeItems: 'center', minHeight: '50vh' }}><div className="spinner" /></div>;
-  if (!user) return <div className="wrap page"><SignIn repo={repo} onSignedIn={(u, tk) => { setUser(u); setToken(tk); }} /></div>;
+  if (!me?.token) return <div className="wrap page"><SignIn repo={repo} onSignedIn={setMe} /></div>;
 
   return (
     <div className="wrap page stack" style={{ '--gap': '18px' }}>
       <div className="gha-bar">
         <div className="row" style={{ '--gap': '10px', minWidth: 0 }}>
-          <img src={user.avatar} alt="" width={36} height={36} className="gha-avatar" />
+          <span className="admin-badge"><AdminIcon size={20} /></span>
           <div style={{ minWidth: 0 }}>
             <div className="eyebrow">{t('Admin dashboard')}</div>
-            <b className="ellipsis">@{user.login}</b>
+            <b className="ellipsis" dir="ltr">{me.user}</b>
           </div>
         </div>
         <div className="row-wrap">
-          <Link to="/" className="btn btn-ghost btn-sm">{t('View site')}</Link>
+          <Link to="/" className="btn btn-ghost btn-sm"><Eye />{t('View site')}</Link>
           <button className="btn btn-ghost btn-sm" onClick={signOut}><LogOut />{t('Sign out')}</button>
         </div>
       </div>
-      <RefreshPanel repo={repo} token={token} onBusy={setBusy} />
-      <LogosPanel repo={repo} token={token} locked={busy} />
+      <RefreshPanel repo={repo} token={me.token} user={me.user} onBusy={setBusy} />
+      <LogosPanel repo={repo} token={me.token} user={me.user} locked={busy} />
     </div>
   );
 }

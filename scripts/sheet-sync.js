@@ -21,7 +21,7 @@ const STATUS = path.join(ROOT, 'sheet-sync', 'status.json');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sheet-sync-'));
 process.env.SEED_FROM_STATIC = '1';
 
-const by = process.env.GITHUB_ACTOR || null;
+const by = process.env.BY || process.env.GITHUB_ACTOR || null;
 const requestId = process.env.REQUEST_ID || null;
 const writeJson = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`); };
 const status = (data) => writeJson(STATUS, { requestId, by, at: new Date().toISOString(), ...data });

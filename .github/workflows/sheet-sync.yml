@@ -13,6 +13,10 @@ on:
         description: Apply even if more than half of the teams would be removed
         type: boolean
         default: false
+      by:
+        description: Admin page username (leave empty)
+        type: string
+        default: ''
       request_id:
         description: Set by the Admin page so it can follow this run (leave empty)
         type: string
@@ -23,7 +27,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: sheet-sync
+  group: site-data
   cancel-in-progress: false
 
 jobs:
@@ -42,6 +46,7 @@ jobs:
           SHEET_ID: ${{ secrets.SHEET_ID }}
           CONFIRM_REMOVALS: ${{ inputs.confirm_removals }}
           REQUEST_ID: ${{ inputs.request_id }}
+          BY: ${{ inputs.by }}
       - name: Save the result and republish the site
         if: always()
         env:

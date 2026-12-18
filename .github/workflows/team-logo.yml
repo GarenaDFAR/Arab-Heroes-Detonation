@@ -1,0 +1,65 @@
+# Change one team's logo. Started from the site's Admin page.
+name: Change a team logo
+run-name: "Change a team logo ${{ inputs.request_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      team_id:
+        description: Team id
+        type: string
+        required: true
+      logo:
+        description: The new logo as a data URL (set by the Admin page)
+        type: string
+        required: true
+      by:
+        description: Admin page username
+        type: string
+        default: ''
+      request_id:
+        description: Set by the Admin page so it can follow this run
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: site-data
+  cancel-in-progress: false
+
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Change the logo
+        run: node scripts/set-logo.js
+        env:
+          TEAM_ID: ${{ inputs.team_id }}
+          LOGO: ${{ inputs.logo }}
+          BY: ${{ inputs.by }}
+      - name: Save and republish the site
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: Change a team logo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add static-site/state.json
+          if git diff --cached --quiet; then echo "Nothing to save."; exit 0; fi
+          git commit -q -m "$MESSAGE"
+          for i in 1 2 3; do
+            if git pull --rebase -q origin main && git push -q origin HEAD:main; then pushed=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          if [ -z "$pushed" ]; then echo "::error::Could not save (the site changed at the same time). Try again."; exit 1; fi
+          # A push made by this job does not start other workflows, so start the site publish here.
+          gh workflow run pages.yml --ref main

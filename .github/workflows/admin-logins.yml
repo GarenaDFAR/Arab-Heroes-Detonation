@@ -1,0 +1,50 @@
+# Create or update the moderator logins of the site's Admin page (static-site/admin-logins.json).
+# Run it by hand after changing the secrets: Actions → "Set up admin logins" → Run workflow.
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   ADMIN_TOKEN    fine-grained GitHub token for this repository with only "Actions: Read and write"
+#   ADMIN_LOGINS   one login per line: username password
+name: Set up admin logins
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: site-data
+  cancel-in-progress: false
+
+jobs:
+  logins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Encrypt the logins
+        run: node scripts/make-logins.js
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          ADMIN_LOGINS: ${{ secrets.ADMIN_LOGINS }}
+      - name: Save and republish the site
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: Update the admin logins
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add static-site/admin-logins.json
+          if git diff --cached --quiet; then echo "Nothing to save."; exit 0; fi
+          git commit -q -m "$MESSAGE"
+          for i in 1 2 3; do
+            if git pull --rebase -q origin main && git push -q origin HEAD:main; then pushed=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          if [ -z "$pushed" ]; then echo "::error::Could not save (the site changed at the same time). Try again."; exit 1; fi
+          # A push made by this job does not start other workflows, so start the site publish here.
+          gh workflow run pages.yml --ref main

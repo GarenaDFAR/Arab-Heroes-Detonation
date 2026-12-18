@@ -50,7 +50,7 @@ export async function uploadImage(file, opts = {}) {
 }
 
 /** Resize an image file in the browser and return it as a data URL (WEBP, or PNG where WEBP isn't supported). */
-export async function resizeImage(file, { size = 512, fit = 'contain', width, height } = {}) {
+export async function resizeImage(file, { size = 512, fit = 'contain', width, height, quality = 0.88 } = {}) {
   if (!file || !file.type.startsWith('image/')) throw new Error(tr('Choose an image file (PNG, JPG or WEBP)'));
   if (file.size > 20 * 1024 * 1024) throw new Error(tr('That image is larger than 20 MB'));
   const img = await loadImage(file);
@@ -64,7 +64,7 @@ export async function resizeImage(file, { size = 512, fit = 'contain', width, he
   const scale = fit === 'cover' ? Math.max(CW / w, CH / h) : Math.min(CW / w, CH / h);
   const dw = w * scale, dh = h * scale;
   ctx.drawImage(img, (CW - dw) / 2, (CH - dh) / 2, dw, dh);
-  let data = canvas.toDataURL('image/webp', 0.88);
+  let data = canvas.toDataURL('image/webp', quality);
   if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/png');
   return data;
 }

@@ -35,6 +35,12 @@
 .topbar-end { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; }
 .lang-btn { height: 34px; min-width: 42px; padding: 0 10px; border: 1px solid var(--line-3); background: transparent; border-radius: 2px; font-weight: 700; font-size: 13px; color: var(--text-2); }
 .lang-btn:hover { color: var(--gold-hi); border-color: var(--gold); }
+.admin-btn { height: 34px; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border: 1px solid rgba(226, 196, 143, 0.45); background: linear-gradient(180deg, rgba(226, 196, 143, 0.14), rgba(226, 196, 143, 0.04)); border-radius: 2px; color: var(--gold-hi); font-weight: 700; font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.admin-btn:hover { border-color: var(--gold); background: rgba(226, 196, 143, 0.2); color: #fff3d6; }
+[dir='rtl'] .admin-btn { letter-spacing: 0; font-size: 13.5px; }
+@media (max-width: 520px) { .admin-btn { width: 38px; padding: 0; justify-content: center; } .admin-btn-label { display: none; } }
+.footer-admin { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); }
+.admin-badge { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--gold-hi); background: radial-gradient(circle at 50% 35%, rgba(226, 196, 143, 0.22), rgba(226, 196, 143, 0.04)); border: 1px solid rgba(226, 196, 143, 0.45); }
 .socials { display: flex; align-items: center; gap: 2px; }
 .socials a { display: inline-grid; place-items: center; width: 32px; height: 34px; color: #eee4d5; transition: color 0.15s; }
 .socials a:hover { color: var(--gold); }

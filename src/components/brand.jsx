@@ -9,6 +9,17 @@ import {
 } from '../icons.js';
 import { SocialLinks } from './social.jsx';
 
+// ---------------------------------------------------------------- admin icon
+/** Person silhouette for the admin sign-in (round head, rounded shoulders), drawn in the current colour. */
+export function AdminIcon({ size = 18, ...rest }) {
+  return (
+    <svg viewBox="0 0 512 512" width={size} height={size} fill="currentColor" aria-hidden="true" {...rest}>
+      <circle cx="256" cy="144" r="102" />
+      <path d="M40 452c0-104 92-186 206-186h20c114 0 206 82 206 186a14 14 0 0 1-14 14H54a14 14 0 0 1-14-14z" />
+    </svg>
+  );
+}
+
 // ---------------------------------------------------------------- team logo
 const PALETTE = [
   ['#8a6a35', '#3a2b14'], ['#2f6f72', '#14302f'], ['#8f1f25', '#3d0c0f'], ['#4a4f66', '#1e2130'],
@@ -175,6 +186,9 @@ export function Header() {
             {settings.registrationOpen && (
               <Link to="/register" className="btn btn-gold btn-sm btn-register">{t('Register team')}<ArrowRight style={{ transform: lang === 'ar' ? 'scaleX(-1)' : undefined }} /></Link>
             )}
+            <Link to={SNAPSHOT ? '/admin' : '/staff'} className="admin-btn" title={t('Admin sign in')} aria-label={t('Admin sign in')}>
+              <AdminIcon size={16} /><span className="admin-btn-label">{t('Admin sign in')}</span>
+            </Link>
             <button className="lang-btn" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={lang === 'ar' ? 'English' : 'العربية'}>
               {lang === 'ar' ? 'EN' : 'ع'}
             </button>
@@ -231,7 +245,7 @@ export function Footer() {
             <SocialLinks settings={settings} />
             {settings.streamUrl && <a href={settings.streamUrl} target="_blank" rel="noreferrer">{t('Live stream')}</a>}
             <Link to="/rules">{t('Rules')}</Link>
-            {SNAPSHOT ? <Link to="/admin">{t('Admin')}</Link> : <Link to="/staff">{t('Staff sign in')}</Link>}
+            <Link to={SNAPSHOT ? '/admin' : '/staff'} className="footer-admin"><AdminIcon size={14} />{t('Admin sign in')}</Link>
           </div>
         </div>
       </div>

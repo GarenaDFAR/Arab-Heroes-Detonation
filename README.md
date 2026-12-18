@@ -153,21 +153,26 @@ How a refresh works:
 This is how the tournament site runs today: free, on GitHub Pages. It has no server, so GitHub does the admin work:
 
 - **Visitors** see the whole site with no sign-in.
-- **Admins** open **Admin** in the footer (`…/#/admin`) and sign in with a GitHub access token from an account that has write access to this repository. Anyone else is refused by GitHub.
-- **Refresh Data from tournament spreadsheet** starts the GitHub Actions job `.github/workflows/sheet-sync.yml`. It reads the `Tournament Teams` tab with the Google key kept in the repository's secrets, updates the teams in `static-site/state.json`, and republishes the site. The page shows each step and the result (teams updated, players added, updated and removed, things to fix in the sheet). The site shows the changes after about 2 minutes.
-- **Team logos**: click a logo on the Admin page to replace it. It is saved straight to the repository and appears after about 2 minutes.
+- **Moderators** press **Admin sign in** (header or footer) and sign in with the username and password the site owner gave them.
+- **Refresh Data from tournament spreadsheet** starts the GitHub Actions job `.github/workflows/sheet-sync.yml`. It reads the `Tournament Teams` tab with the Google key kept in the repository's secrets, updates the teams in `static-site/state.json`, and republishes the site. The page shows each step and the result (teams updated, players added, updated and removed, who ran it, things to fix in the sheet). Visitors see the changes after about 2 minutes.
+- **Team logos**: click a logo on the Admin page to replace it (job `team-logo.yml`). It appears after about 2 minutes.
 - Players are matched by Game ID, but the repository is public, so Game IDs and Discord usernames are never saved in it: only a keyed fingerprint of each Game ID is kept (`sheet-sync/players.json`), which can't be turned back into the ID. Look them up in the spreadsheet itself.
 - The refresh changes teams only. The bracket is left as it is; if teams were added or removed, the result says so and the draw should be redone.
 
-**One-time setup**
+**How the logins work.** There is no server to check passwords, so each login holds a copy of one GitHub token, encrypted with that login's password (`static-site/admin-logins.json`, made by `scripts/make-logins.js`; PBKDF2 with 600,000 rounds, then AES-256-GCM). Only the right password unlocks it, in the browser. The token has one permission, **Actions: Read and write**, so it can only start this repository's jobs (refresh, logo); it cannot change the site's files or code. Use long random passwords, since the encrypted file is public. To take a login away, remove it from `ADMIN_LOGINS` and run "Set up admin logins" again; if you think a password leaked, also create a new token (step 4) and delete the old one on GitHub.
+
+**One-time setup** (needs an admin of this repository)
 
 1. **Google (free):** follow step 1 of section 4a below (enable the Google Sheets API, create a service account, download its JSON key, share the spreadsheet with the service account's email as Viewer).
-2. **Repository secrets:** in this repository on GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+2. **Workflow permissions:** **Settings → Actions → General → Workflow permissions**: choose **Read and write permissions** and save. (In an organization, the organization's own Actions settings may need to allow it too.)
+3. **Site token:** on GitHub, **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Name: `site-admin`. Resource owner: the owner of this repository. Expiration: after the tournament. Repository access: **Only select repositories** → this repository. Permissions → Repository: **Actions: Read and write** (nothing else). Generate and copy it. If the organization requires approval for fine-grained tokens, an owner approves it under the organization's **Settings → Personal access tokens → Pending requests**.
+4. **Repository secrets:** **Settings → Secrets and variables → Actions → New repository secret**, four times:
    - `GOOGLE_SERVICE_ACCOUNT_JSON`: everything in the downloaded `.json` key file.
    - `SHEET_ID`: the long ID in the spreadsheet's address, between `/d/` and `/edit`.
-3. **Workflow permissions:** **Settings → Actions → General → Workflow permissions**: choose **Read and write permissions** and save. (In an organization, the organization's own Actions settings may need to allow it too.)
-4. **Each admin's token:** on GitHub, **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Resource owner: the owner of this repository. Repository access: **Only select repositories** → this repository. Permissions: **Actions: Read and write**, **Contents: Read and write**. Copy the token and paste it on the site's Admin page. The token stays in that browser tab and is forgotten on sign-out. If the organization requires approval for fine-grained tokens, an owner approves it under the organization's **Settings → Personal access tokens**.
-5. Open the site's Admin page, sign in and press **Refresh Data from tournament spreadsheet**.
+   - `ADMIN_TOKEN`: the token from step 3.
+   - `ADMIN_LOGINS`: the moderator logins, one per line, `username password` (for example `mod01 Abcd-Efgh-Jkmn-Pqrs`).
+5. **Create the logins:** **Actions → Set up admin logins → Run workflow**. After about 2 minutes, the logins work on the site. Run it again whenever you change `ADMIN_LOGINS` or `ADMIN_TOKEN`.
+6. Sign in on the site and press **Refresh Data from tournament spreadsheet**.
 
 You can also start a refresh without the site: **Actions → Refresh teams from the spreadsheet → Run workflow**.
 
@@ -195,8 +200,8 @@ To let a friend push changes, add them in **Settings → Collaborators**.
 | --- | --- |
 | `server/` | Express server: API, sign-in, live updates, draw, demo data |
 | `server/sheets.js`, `server/sync-run.js` | Read the Tournament Teams tab and apply a refresh (server and GitHub). Tests: `npm run test:sheets` |
-| `scripts/sheet-sync.js` | The refresh as run by GitHub Actions for the GitHub Pages site |
-| `src/pages/GitHubAdmin.jsx`, `src/lib/github.js` | Admin page of the GitHub Pages site (sign-in with a GitHub token, refresh, logos) |
+| `scripts/` | Jobs run by GitHub Actions for the GitHub Pages site: `sheet-sync.js` (refresh), `set-logo.js` (logo), `make-logins.js` (moderator logins) |
+| `src/pages/GitHubAdmin.jsx`, `src/lib/github.js` | Admin page of the GitHub Pages site (username and password sign-in, refresh, logos) |
 | `shared/engine.js` | Bracket engine: single and double elimination, groups, Swiss, standings, tiebreakers. Tests: `npm run test:engine` |
 | `src/pages/` | Public pages |
 | `src/staff/` | Staff area (moderators and admins) |
