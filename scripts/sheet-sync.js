@@ -18,6 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATE = path.join(ROOT, 'static-site', 'state.json');
 const KEYS = path.join(ROOT, 'sheet-sync', 'players.json');
 const STATUS = path.join(ROOT, 'sheet-sync', 'status.json');
+const PRIVATE = path.join(ROOT, 'static-site', 'admin-players.json'); // Game IDs + Discord, encrypted for signed-in admins only
 const WITHDRAWN = path.join(ROOT, 'sheet-sync', 'withdrawn.json'); // teams that left: never added back by a refresh
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sheet-sync-'));
 process.env.SEED_FROM_STATIC = '1';
@@ -32,7 +33,7 @@ try {
   const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
   const { seedFromStatic } = await import('../server/seed.js');
   const { publicState, HttpError } = await import('../server/tournament.js');
-  const { fetchSheetValues, SheetError } = await import('../server/sheets.js');
+  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull } = await import('../server/sheets.js');
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
   // Fingerprint key: a separate secret if set, otherwise derived from the Google key (already a secret).
@@ -59,8 +60,9 @@ try {
   }
 
   let last = null;
+  let values = [];
   try {
-    const values = await fetchSheetValues();
+    values = await fetchSheetValues();
     const withdrawn = fs.existsSync(WITHDRAWN) ? JSON.parse(fs.readFileSync(WITHDRAWN, 'utf8')).teams || [] : [];
     last = syncTeamsFromValues(values, { confirmRemovals: process.env.CONFIRM_REMOVALS === 'true', hashId, keepDiscord: false, by, withdrawn });
   } catch (e) {
@@ -98,6 +100,29 @@ try {
   for (const t of getTeams()) for (const p of t.roster) if (p.uid) players[p.id] = p.uid;
   const links = JSON.parse(db.prepare("SELECT value FROM kv WHERE key = 'sheetTeamLinks'").get()?.value || '{}');
   writeJson(KEYS, { note: 'Written by scripts/sheet-sync.js. Player id → keyed fingerprint of the Game ID (not the ID itself), and spreadsheet team name → team id.', links, players });
+  // Player details for the Admin page. The repository is public, so they are encrypted with a key made from the
+  // site's admin token (ADMIN_TOKEN): only someone signed in on the Admin page (who unlocks that token) can read them.
+  const adminToken = (process.env.ADMIN_TOKEN || '').trim();
+  if (adminToken) {
+    const sheetTeams = new Map(parseTeamsSheet(values).teams.map((x) => [normFull(x.name), x]));
+    const byTeam = {};
+    for (const [key, id] of Object.entries(links)) {
+      const st = sheetTeams.get(key);
+      const team = getTeams().find((x) => x.id === id);
+      if (!st || !team || team.status === 'rejected') continue;
+      byTeam[id] = {
+        name: team.name,
+        sheetName: st.name,
+        players: st.players.map((p, i) => ({ id: team.roster[i]?.id || null, ign: p.ign, gameId: p.gameId, discord: p.discord, captain: p.captain, sub: p.sub })),
+      };
+    }
+    const iv = crypto.randomBytes(12);
+    const k = crypto.createHash('sha256').update(`ah-admin-players:${adminToken}`).digest();
+    const c = crypto.createCipheriv('aes-256-gcm', k, iv);
+    const data = Buffer.concat([c.update(JSON.stringify({ at: new Date().toISOString(), teams: byTeam }), 'utf8'), c.final(), c.getAuthTag()]);
+    fs.writeFileSync(PRIVATE, JSON.stringify({ v: 1, cipher: 'AES-256-GCM', iv: iv.toString('base64'), data: data.toString('base64') }));
+    console.log(`Player details for admins saved (encrypted) for ${Object.keys(byTeam).length} teams.`);
+  } else console.log('ADMIN_TOKEN is not set, so player details for admins were not saved.');
   status(last);
   console.log(`Refreshed: ${last.teamsUpdated} teams updated, ${last.teamsAdded} added, ${last.teamsRemoved} removed; players ${last.playersAdded} added, ${last.playersUpdated} updated, ${last.playersRemoved} removed, ${last.playersMoved} moved.`);
   if (last.warnings.length) console.log(`To check in the spreadsheet:\n- ${last.warnings.join('\n- ')}`);

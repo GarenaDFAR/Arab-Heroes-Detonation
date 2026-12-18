@@ -13,7 +13,7 @@ import {
   siteRepo, session, passwordSignIn, readFile, startWorkflow, waitRun, latestPublish, siteJobRunning, sleep,
 } from '../lib/github.js';
 import {
-  RefreshCw, FileSpreadsheet, Alert, CircleCheck, ExternalLink, LogOut, ImagePlus, ShieldCheck, Search, Eye, Dices,
+  RefreshCw, FileSpreadsheet, Alert, CircleCheck, ExternalLink, LogOut, ImagePlus, ShieldCheck, Search, Eye, Dices, Users, Copy, Crown, Lock,
 } from '../icons.js';
 
 // ---------------------------------------------------------------- sign in
@@ -56,7 +56,7 @@ function SignIn({ repo, onSignedIn }) {
 // ---------------------------------------------------------------- spreadsheet refresh
 const STEP = { idle: 0, starting: 1, running: 2, publishing: 3, done: 4 };
 
-function RefreshPanel({ repo, token, user, onBusy }) {
+function RefreshPanel({ repo, token, user, onBusy, onDone }) {
   const { t, lang } = useLang();
   const toast = useToast();
   const confirm = useConfirm();
@@ -113,6 +113,7 @@ function RefreshPanel({ repo, token, user, onBusy }) {
         await sleep(5000);
       }
       setStep('done');
+      onDone?.();
     } catch (e) {
       setStep('idle');
       setErr(t(e.key || e.message, e.vars));
@@ -255,12 +256,94 @@ function LogosPanel({ repo, token, user, locked }) {
   );
 }
 
+// ---------------------------------------------------------------- player details (admins only)
+// Written by each spreadsheet refresh to admin-players.json, encrypted with a key made from the site's admin token.
+// The token is only known after signing in, so visitors and readers of the public repository can't read it.
+async function loadPlayers(token) {
+  const r = await fetch(`admin-players.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('Could not load the player details.');
+  const f = await r.json();
+  const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ah-admin-players:${token}`)), 'AES-GCM', false, ['decrypt']);
+  try {
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(f.iv) }, key, b(f.data))));
+  } catch {
+    throw new Error('The player details were saved with another admin token. Press Refresh Data to update them.');
+  }
+}
+
+function PlayersPanel({ token, version }) {
+  const { t, lang } = useLang();
+  const toast = useToast();
+  const { state } = useData();
+  const [data, setData] = useState(undefined);
+  const [err, setErr] = useState(null);
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setErr(null);
+    loadPlayers(token).then((d) => { if (live) setData(d); }).catch((e) => { if (live) { setData(null); setErr(t(e.message)); } });
+    return () => { live = false; };
+  }, [token, version, t]);
+  const copy = (v) => navigator.clipboard?.writeText(v).then(() => toast(t('Copied')));
+
+  const teams = data ? Object.entries(data.teams).map(([id, x]) => ({ id: Number(id), ...x, logo: state?.teams?.find((s) => s.id === Number(id)) })).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const s = q.trim().toLowerCase();
+  const hit = (p) => [p.ign, p.gameId, p.discord].some((v) => String(v || '').toLowerCase().includes(s));
+  const shown = !s ? teams : teams.map((x) => (x.name.toLowerCase().includes(s) || (x.sheetName || '').toLowerCase().includes(s) ? x : { ...x, players: x.players.filter(hit) })).filter((x) => x.players.length);
+
+  return (
+    <section className="panel panel-pad stack" style={{ '--gap': '14px' }}>
+      <div className="spread" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <h2 className="sync-title row" style={{ '--gap': '8px' }}><Users size={20} />{t('Players')}</h2>
+          <small className="dim row" style={{ '--gap': '6px' }}><Lock size={12} />{t('Game IDs and Discord usernames: visible to signed-in admins only.')}{data?.at ? ` · ${t('Updated {d}', { d: fmtStamp(data.at, lang) })}` : ''}</small>
+        </div>
+        <div className="search" style={{ width: 260 }}><Search /><input className="input input-sm" placeholder={t('Search player, Game ID or Discord')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      </div>
+      {data === undefined ? <div className="spinner" /> : err ? <div className="warnbox"><Alert /><span>{err}</span></div> : !data ? (
+        <div className="warnbox"><Alert /><span>{t('No player details yet. Press Refresh Data from tournament spreadsheet above to load them.')}</span></div>
+      ) : !shown.length ? <p className="hint">{t('No player matches your search.')}</p> : (
+        <div className="gha-teams">
+          {shown.map((x) => {
+            const isOpen = !!s || open === x.id;
+            return (
+              <div key={x.id} className={`gha-team ${isOpen ? 'open' : ''}`}>
+                <button type="button" className="gha-team-head" onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={isOpen}>
+                  {x.logo && <TeamLogo team={x.logo} size={28} />}
+                  <b>{x.name}</b>
+                  <small className="dim">{t('{n} players', { n: x.players.length })}</small>
+                </button>
+                {isOpen && (
+                  <div className="gha-roster" role="table">
+                    <div className="gha-row head" role="row"><span>{t('Player')}</span><span>{t('Game ID')}</span><span>Discord</span></div>
+                    {x.players.map((p, i) => (
+                      <div key={p.id || i} className="gha-row" role="row">
+                        <span className="nm" dir="auto">{p.captain && <Crown size={13} className="cap" />}{p.ign}{p.sub && <em>{t('Sub')}</em>}</span>
+                        <span>{p.gameId ? <button type="button" className="mono-chip" onClick={() => copy(p.gameId)} title={t('Copy')} dir="ltr">{p.gameId}<Copy size={11} /></button> : <span className="dim">—</span>}</span>
+                        <span>{p.discord ? <button type="button" className="mono-chip" onClick={() => copy(p.discord)} title={t('Copy')} dir="ltr">{p.discord}<Copy size={11} /></button> : <span className="dim">—</span>}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- page
 export default function GitHubAdmin() {
   const { t } = useLang();
   const repo = siteRepo();
   const [me, setMe] = useState(() => session.get());
   const [busy, setBusy] = useState(false);
+  const [synced, setSynced] = useState(0);
   useEffect(() => { document.title = `${t('Admin')} · Arab Heroes`; }, [t]);
 
   const signOut = () => { session.clear(); setMe(null); };
@@ -284,7 +367,8 @@ export default function GitHubAdmin() {
           <button className="btn btn-ghost btn-sm" onClick={signOut}><LogOut />{t('Sign out')}</button>
         </div>
       </div>
-      <RefreshPanel repo={repo} token={me.token} user={me.user} onBusy={setBusy} />
+      <RefreshPanel repo={repo} token={me.token} user={me.user} onBusy={setBusy} onDone={() => setSynced((n) => n + 1)} />
+      <PlayersPanel token={me.token} version={synced} />
       <LogosPanel repo={repo} token={me.token} user={me.user} locked={busy} />
     </div>
   );

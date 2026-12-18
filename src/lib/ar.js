@@ -935,6 +935,15 @@ export const AR = {
   'The GOOGLE_SERVICE_ACCOUNT_JSON secret is there, but its text is not the complete key file. Open the .json file in Notepad, copy everything (Ctrl+A, Ctrl+C) and paste it again over the secret.': 'السر GOOGLE_SERVICE_ACCOUNT_JSON موجود لكن نصه ليس ملف المفتاح كاملاً. افتح ملف ‎.json في Notepad وانسخ كل شيء (Ctrl+A ثم Ctrl+C) والصقه من جديد في السر.',
   'The GOOGLE_SERVICE_ACCOUNT_JSON secret does not contain a service account key (private_key and client_email are missing). Paste the whole downloaded .json key file.': 'السر GOOGLE_SERVICE_ACCOUNT_JSON لا يحتوي على مفتاح حساب خدمة. الصق ملف ‎.json الذي نزّلته كاملاً.',
   'The SHEET_ID secret is missing on GitHub. Add it in the repository: Settings → Secrets and variables → Actions → New repository secret.': 'السر SHEET_ID غير موجود على GitHub. أضفه في المستودع: Settings ← Secrets and variables ← Actions ← New repository secret.',
+  'Player': 'اللاعب',
+  'Game ID': 'معرّف اللعبة',
+  'Game IDs and Discord usernames: visible to signed-in admins only.': 'معرّفات اللعبة وأسماء ديسكورد: تظهر للمشرفين المسجلين فقط.',
+  'Updated {d}': 'آخر تحديث {d}',
+  'Search player, Game ID or Discord': 'ابحث عن لاعب أو معرّف لعبة أو ديسكورد',
+  'No player details yet. Press Refresh Data from tournament spreadsheet above to load them.': 'لا توجد بيانات لاعبين بعد. اضغط «تحديث البيانات من جدول البطولة» في الأعلى لتحميلها.',
+  'No player matches your search.': 'لا يوجد لاعب يطابق البحث.',
+  'Could not load the player details.': 'تعذّر تحميل بيانات اللاعبين.',
+  'The player details were saved with another admin token. Press Refresh Data to update them.': 'حُفظت بيانات اللاعبين برمز مشرفين آخر. اضغط «تحديث البيانات» لتحديثها.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.
