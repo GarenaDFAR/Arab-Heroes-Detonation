@@ -11,7 +11,8 @@ export class ApiError extends Error {
 export async function api(path, { method = 'GET', body } = {}) {
   if (SNAPSHOT) {
     if (method === 'GET' && path === '/state') {
-      const r = await fetch('state.json');
+      // Always the latest data: GitHub Pages lets browsers reuse files for 10 minutes, which would show old teams or no draw.
+      const r = await fetch(`state.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) throw new ApiError(tr('Request failed'), r.status, {});
       return r.json();
     }
