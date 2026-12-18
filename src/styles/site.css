@@ -39,16 +39,6 @@
 .socials a { display: inline-grid; place-items: center; width: 32px; height: 34px; color: #eee4d5; transition: color 0.15s; }
 .socials a:hover { color: var(--gold); }
 .socials svg { width: 18px; height: 18px; }
-.socials-top { padding-inline-end: 10px; border-inline-end: 1px solid var(--line-2); }
-.socials-menu { justify-content: center; gap: 10px; margin-top: 24px; }
-.socials-menu a { width: 46px; height: 46px; border: 1px solid var(--line-2); }
-.socials-menu svg { width: 22px; height: 22px; }
-@media (max-width: 1280px) {
-  .topbar-in { gap: 16px; }
-  .nav a { padding: 0 9px; }
-  .socials-top a { width: 28px; }
-}
-@media (max-width: 600px) { .socials-top { display: none; } }
 .menu-btn { display: none; }
 .mobile-nav { display: none; }
 @media (max-width: 1080px) {

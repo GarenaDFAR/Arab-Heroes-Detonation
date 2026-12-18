@@ -172,7 +172,6 @@ export function Header() {
             ))}
           </nav>
           <div className="topbar-end">
-            <SocialLinks settings={settings} className="socials-top" />
             {settings.registrationOpen && (
               <Link to="/register" className="btn btn-gold btn-sm btn-register">{t('Register team')}<ArrowRight style={{ transform: lang === 'ar' ? 'scaleX(-1)' : undefined }} /></Link>
             )}
@@ -193,7 +192,6 @@ export function Header() {
             </Link>
           ))}
           {settings.registrationOpen && <Link to="/register" className="btn btn-gold btn-block" style={{ marginTop: 20 }}>{t('Register team')}</Link>}
-          <SocialLinks settings={settings} className="socials-menu" />
         </nav>
       )}
     </>
@@ -230,6 +228,7 @@ export function Footer() {
             <div style={{ marginTop: 4 }}>{t('Community tournament for Delta Force. Delta Force is a trademark of its respective owners.')}</div>
           </div>
           <div className="footer-links">
+            <SocialLinks settings={settings} />
             {settings.streamUrl && <a href={settings.streamUrl} target="_blank" rel="noreferrer">{t('Live stream')}</a>}
             <Link to="/rules">{t('Rules')}</Link>
             {!SNAPSHOT && <Link to="/staff">{t('Staff sign in')}</Link>}

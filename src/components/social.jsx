@@ -1,4 +1,4 @@
-// Social links shown in the header (and in the phone menu). Each link only appears when its URL is set in the settings.
+// Social links shown in the footer. Each link only appears when its URL is set in the settings.
 // Icon shapes: Simple Icons (CC0), except Instagram, drawn here as the solid square glyph.
 export const SOCIALS = [
   {
