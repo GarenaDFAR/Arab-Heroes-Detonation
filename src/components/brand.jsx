@@ -5,7 +5,7 @@ import { useLang } from '../lib/i18n.jsx';
 import { useData } from '../lib/data.jsx';
 import { countryName } from '../../shared/countries.js';
 import {
-  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight,
+  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight, MessageCircle,
 } from '../icons.js';
 
 // ---------------------------------------------------------------- team logo
@@ -220,7 +220,7 @@ export function Footer() {
             <div style={{ marginTop: 4 }}>{t('Community tournament for Delta Force. Delta Force is a trademark of its respective owners.')}</div>
           </div>
           <div className="footer-links">
-            {settings.discordUrl && <a href={settings.discordUrl} target="_blank" rel="noreferrer">Discord</a>}
+            {settings.discordUrl && <a className="btn btn-gold btn-sm" href={settings.discordUrl} target="_blank" rel="noreferrer"><MessageCircle />{t('Join our Discord server')}</a>}
             {settings.streamUrl && <a href={settings.streamUrl} target="_blank" rel="noreferrer">{t('Live stream')}</a>}
             <Link to="/rules">{t('Rules')}</Link>
             {!SNAPSHOT && <Link to="/staff">{t('Staff sign in')}</Link>}

@@ -120,6 +120,7 @@ export const AR = {
   'LIVE': 'مباشر',
   'Live now': 'مباشر الآن',
   'Live stream': 'البث المباشر',
+  'Join our Discord server': 'انضم إلى سيرفر الديسكورد',
   'Watch': 'شاهد',
   'Today': 'اليوم',
   'Upcoming': 'القادمة',

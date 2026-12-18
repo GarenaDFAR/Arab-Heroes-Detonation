@@ -62,7 +62,7 @@
 @keyframes marquee-rtl { to { transform: translateX(50%); } }
 .footer { padding: 34px 0 40px; color: var(--text-3); font-size: 13px; }
 .footer-in { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; }
-.footer a:hover { color: var(--gold); }
+.footer a:not(.btn):hover { color: var(--gold); }
 .footer-links { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
 
 /* ---------- hero ---------- */

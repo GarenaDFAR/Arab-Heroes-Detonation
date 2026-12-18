@@ -6,6 +6,6 @@ export {
   Megaphone, Download, FileUp, KeyRound, UserPlus, Eye, EyeOff, Copy, ExternalLink, Menu, TriangleExclamationPoint as Alert,
   Info, Shuffle, ArrowUp, ArrowDown, Flag, Target, Wrench, Medal, LayoutDashboard, Tv, MonitorPlay, ListOrdered,
   SlidersHorizontal, Logs, Link as LinkIcon, Undo2, Cross, Radar, Sparkles, Dices, Cast, Expand, Hash, Award,
-  ArrowRight, ArrowLeft, Save, CalendarClock, Layers, Gamepad2, BookOpen, Ban, Star, Zap, House, CheckCheck, Ticket,
+  ArrowRight, ArrowLeft, Save, CalendarClock, Layers, Gamepad2, MessageCircle, BookOpen, Ban, Star, Zap, House, CheckCheck, Ticket,
   ClipboardList, Gavel, LayoutList, Columns3, Table, Image as ImageIcon, ImagePlus, Bomb, CircleCheck, Ellipsis, Workflow,
 } from 'lucide-react';
