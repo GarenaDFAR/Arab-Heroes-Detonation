@@ -1,15 +1,15 @@
 {
-  "requestId": "rmxulxkb2xwdu",
+  "requestId": "rmxumujjrkqpq",
   "by": "dfmena3",
-  "at": "2026-12-19T16:03:40.684Z",
+  "at": "2026-12-19T16:29:19.474Z",
   "ok": true,
   "teamsInSheet": 22,
-  "teamsUpdated": 0,
+  "teamsUpdated": 1,
   "teamsAdded": 0,
   "teamsRemoved": 0,
-  "playersAdded": 0,
+  "playersAdded": 1,
   "playersUpdated": 0,
-  "playersRemoved": 0,
+  "playersRemoved": 1,
   "playersMoved": 0,
   "warnings": [
     "Team RG · Player ID 4 (SWAT丨PINKAWY): the Discord username does not look valid (only letters, numbers, _ and . are allowed, no spaces).",
@@ -19,7 +19,6 @@
     "The same Game ID is used twice: “ICヶAli” (IC (GST)) and “ICヶAli” (ISFCヶ).",
     "The same Game ID is used twice: “GF・داقوق” (GFA) and “GF・داقوق” (GFA).",
     "The same Game ID is used twice: “GF・JAX” (GFA) and “GF・JAX” (GFA).",
-    "The same Discord username is used twice: “KnZ´AIM” (KnZ) and “KnZ´BOOT” (KnZ).",
     "LND ( Withrawed ) is marked as withdrawn, so it was skipped.",
     "GFA: two players are called “GF・داقوق”. The second one is shown as “GF・داقوق (2)”.",
     "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”."
