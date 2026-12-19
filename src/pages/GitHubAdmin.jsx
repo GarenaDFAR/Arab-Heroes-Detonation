@@ -168,6 +168,7 @@ function RefreshPanel({ repo, token, user, onBusy, onDone }) {
             <Stat k={t('Last synchronization')} v={fmtStamp(last.at, lang)} />
           </div>
           <small className="hint">{t('{p} players removed from rosters, {t} teams removed from the site, {m} players moved to another team.', { p: last.playersRemoved || 0, t: last.teamsRemoved || 0, m: last.playersMoved || 0 })}</small>
+          {last.matchTimesUpdated != null && <small className="hint">{t('Match times changed from the “Matches Times” tab: {n}.', { n: last.matchTimesUpdated })}</small>}
           {last.warnings?.length > 0 && (
             <details className="sync-warn">
               <summary><Alert size={16} />{t('{n} things to check in the spreadsheet', { n: last.warnings.length })}</summary>

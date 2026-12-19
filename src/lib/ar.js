@@ -944,6 +944,7 @@ export const AR = {
   'No player matches your search.': 'لا يوجد لاعب يطابق البحث.',
   'Could not load the player details.': 'تعذّر تحميل بيانات اللاعبين.',
   'The player details were saved with another admin token. Press Refresh Data to update them.': 'حُفظت بيانات اللاعبين برمز مشرفين آخر. اضغط «تحديث البيانات» لتحديثها.',
+  'Match times changed from the “Matches Times” tab: {n}.': 'مواعيد المباريات التي تغيّرت من تبويب “Matches Times”: {n}.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

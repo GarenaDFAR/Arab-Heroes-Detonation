@@ -4,7 +4,7 @@ import { useData } from '../lib/data.jsx';
 import { MatchRow } from '../components/matches.jsx';
 import { Seg, Empty } from '../components/ui.jsx';
 import { TeamFinder } from '../components/stage.jsx';
-import { dayKey, fmtDayLong, localTzName, sameTz, tzName } from '../lib/time.js';
+import { dayKey, fmtDayLong, localTzName, sameTz, tzName, fixedZone } from '../lib/time.js';
 import { CalendarDays, Info } from '../icons.js';
 
 export default function Schedule() {
@@ -49,11 +49,13 @@ export default function Schedule() {
           { value: 'results', label: t('Results') },
         ]} />
         <TeamFinder value={team} onChange={setTeam} />
-        <span className="hint row" style={{ '--gap': '6px', marginInlineStart: 'auto' }}>
-          <Info size={15} />
-          {t('Times are in your time zone ({tz})', { tz: localTzName(lang) })}
-          {!sameTz(settings.timezone) && ` · ${t('Tournament time: {tz}', { tz: tzName(settings.timezone, lang) })}`}
-        </span>
+        {!fixedZone() && (
+          <span className="hint row" style={{ '--gap': '6px', marginInlineStart: 'auto' }}>
+            <Info size={15} />
+            {t('Times are in your time zone ({tz})', { tz: localTzName(lang) })}
+            {!sameTz(settings.timezone) && ` · ${t('Tournament time: {tz}', { tz: tzName(settings.timezone, lang) })}`}
+          </span>
+        )}
       </div>
       {!days.length && !unscheduled.length && (
         <div className="panel"><Empty icon={<CalendarDays />} title={t('Nothing here')}>{filter === 'live' ? t('No match is live right now.') : t('No matches match these filters.')}</Empty></div>

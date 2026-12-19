@@ -90,6 +90,23 @@ export async function fetchSheetValues() {
     const j = JSON.parse(fs.readFileSync(process.env.SHEET_VALUES_FILE, 'utf8'));
     return Array.isArray(j) ? j : j.values || [];
   }
+  const tabs = await fetchTabs([(title) => title.trim().toLowerCase() === SHEET_TAB.trim().toLowerCase()]);
+  if (!tabs[0]) throw new SheetError(`The spreadsheet has no tab called “${SHEET_TAB}”.`);
+  return tabs[0];
+}
+
+/** Read the "Matches Times" tab (match times), or null when the spreadsheet has no such tab. */
+export async function fetchMatchTimesValues() {
+  if (process.env.SHEET_VALUES_FILE) {
+    const f = process.env.SHEET_TIMES_FILE;
+    return f ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+  }
+  const isTimes = (title) => /match/i.test(title) && /time|schedul/i.test(title);
+  return (await fetchTabs([isTimes]))[0];
+}
+
+/** Values of the first tab matching each test (null where none matches). Tab titles may carry stray spaces. */
+async function fetchTabs(tests) {
   const key = readServiceAccount();
   if (!key) throw new SheetError('Google Sheets is not connected yet. Add the service account key to the server (GOOGLE_SERVICE_ACCOUNT_JSON) and restart it.');
   if (!SHEET_ID) throw new SheetError('The spreadsheet ID is not set on the server yet. Add SHEET_ID and restart it.');
@@ -102,18 +119,69 @@ export async function fetchSheetValues() {
     if (status === 429) return 'Google Sheets is limiting requests right now. Wait a minute and try again.';
     return `Google Sheets answered with an error (${status}). Try again later.`;
   };
-
   const meta = await call(`${base}?fields=sheets.properties(title,sheetId)`, auth);
   if (!meta.ok) throw new SheetError(explain(meta.status));
   const sheets = ((await meta.json()).sheets || []).map((s) => s.properties);
-  // Tab titles can carry stray spaces or line breaks ("Tournament Teams\n"), so compare them trimmed.
-  const tab = sheets.find((p) => p.title.trim().toLowerCase() === SHEET_TAB.trim().toLowerCase())
-    || (SHEET_GID ? sheets.find((p) => String(p.sheetId) === String(SHEET_GID)) : null);
-  if (!tab) throw new SheetError(`The spreadsheet has no tab called “${SHEET_TAB}”.`);
-  const range = `'${tab.title.replace(/'/g, "''")}'!A1:Z2000`;
-  const res = await call(`${base}/values/${encodeURIComponent(range)}?majorDimension=ROWS`, auth);
-  if (!res.ok) throw new SheetError(explain(res.status));
-  return (await res.json()).values || [];
+  const out = [];
+  for (const test of tests) {
+    const tab = sheets.find((p) => test(p.title)) || (test === tests[0] && SHEET_GID ? sheets.find((p) => String(p.sheetId) === String(SHEET_GID)) : null);
+    if (!tab) { out.push(null); continue; }
+    const range = `'${tab.title.replace(/'/g, "''")}'!A1:Z2000`;
+    // FORMATTED_VALUE: times come back exactly as written in the sheet ("21:00").
+    const res = await call(`${base}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`, auth);
+    if (!res.ok) throw new SheetError(explain(res.status));
+    out.push((await res.json()).values || []);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- match times
+/**
+ * Rows of the "Matches Times" tab: a round title row ("التمهيدي preliminary", optionally with a date such as 12/20),
+ * a "Time | Match" header, then "21:00 | SAO vs GFA (M1)". Returns [{ time: '21:00' | '', date: {m, d} | null,
+ * num: 1 | null, a: 'SAO', b: 'GFA', round: 'title' }] and warnings.
+ */
+export function parseMatchTimes(values) {
+  const rows = Array.isArray(values) ? values : [];
+  const warnings = [];
+  const out = [];
+  let round = '';
+  let roundDate = null;
+  const dateIn = (s) => {
+    const m = /(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{2,4}))?/.exec(s);
+    if (!m) return null;
+    let [a, b] = [Number(m[1]), Number(m[2])];
+    // "12/20" (month/day) as written in the sheet; "20/12" also works.
+    const [mo, d] = a > 12 ? [b, a] : b > 12 ? [a, b] : [a, b];
+    return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? { m: mo, d } : null;
+  };
+  for (const r of rows) {
+    const c = (i) => String(r?.[i] ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+    const cells = (r || []).map((_, i) => c(i)).filter(Boolean);
+    if (!cells.length) continue;
+    const timeCell = cells.find((x) => /^\d{1,2}[:.]\d{2}(\s*(am|pm|ص|م|صباحا|مساءا?ً?))?$/i.test(x));
+    const matchCell = cells.find((x) => /\s(vs\.?|ضد|v)\s/i.test(` ${x} `));
+    if (/^time$/i.test(cells[0]) || (cells.length >= 2 && /^match$/i.test(cells[1]))) continue; // header
+    if (!matchCell) {
+      if (cells.length === 1 || !timeCell) { round = cells.join(' '); roundDate = dateIn(round); }
+      continue;
+    }
+    const num = Number(/\(\s*M\s*(\d+)\s*\)/i.exec(matchCell)?.[1]) || null;
+    const [a, b] = matchCell.replace(/\(\s*M\s*\d+\s*\)/i, '').split(/\s+(?:vs\.?|ضد|v)\s+/i).map((x) => x.trim());
+    let time = '';
+    if (timeCell) {
+      const t = /^(\d{1,2})[:.](\d{2})\s*(am|pm|ص|م|صباحا|مساءا?ً?)?$/i.exec(timeCell);
+      let h = Number(t[1]);
+      const pm = /pm|م|مساء/i.test(t[3] || ''), am = /am|ص|صباح/i.test(t[3] || '');
+      if (pm && h < 12) h += 12;
+      if (am && h === 12) h = 0;
+      if (h > 23 || Number(t[2]) > 59) { warnings.push(`“${timeCell}” for ${matchCell} is not a valid time.`); continue; }
+      time = `${String(h).padStart(2, '0')}:${t[2]}`;
+    }
+    const rowDate = cells.map(dateIn).find(Boolean) || null;
+    out.push({ time, date: rowDate || roundDate, num, a, b, round, text: matchCell });
+  }
+  return { rows: out, warnings };
 }
 
 // ---------------------------------------------------------------- parsing
@@ -123,6 +191,11 @@ const NOT_A_NAME = /^(true|false|whatsapp|user type)$/i;
 // Cells above a block can hold a logo link ("https://drive…" or "RKG (https://drive…)"): keep only the name.
 const withoutLinks = (s) => s.replace(/\(?\s*https?:\/\/[^\s)]*\s*\)?/gi, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim();
 const MAX_IGN = 24;
+// Team names in the sheet can carry decoration: "Team SAO ✅", "Team No". Keep the name itself.
+export const cleanTeamName = (s) => String(s || '')
+  .replace(/[\p{Extended_Pictographic}\u2705\u2714\u2611\u274C\u274E\uFE0F\u200D]/gu, ' ')
+  .replace(/^\s*team\s+/i, '')
+  .replace(/\s+/g, ' ').trim();
 
 /** Split the Discord column into a username, dropping phone numbers that were typed there by mistake. */
 function cleanDiscord(raw, where, warn) {
@@ -174,7 +247,7 @@ export function parseTeamsSheet(values) {
       }
       if (!players.length) continue; // an empty template block
       if (!name) { warn(`A team block at row ${r + 1} has players but no team name, so it was skipped.`); continue; }
-      teams.push({ name: name.slice(0, 32), players });
+      teams.push({ name: (cleanTeamName(name) || name).slice(0, 32), players });
     }
   }
   // Duplicates inside the sheet itself.
@@ -345,4 +418,52 @@ export function planSync({ current, sheet, links = {}, lockedTeamIds = new Set()
     summary.teamsRemoved++;
   }
   return { updates, creates, links: nextLinks, summary, warnings };
+}
+
+/** The UTC instant of a wall-clock time in a time zone (e.g. 21:00 on 19 Dec in Asia/Riyadh → 18:00Z). */
+export function zonedIso(y, mo, d, h, mi, tz) {
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
+  const shown = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+  return new Date(guess - (shown - guess)).toISOString();
+}
+
+/**
+ * Put the times of the "Matches Times" tab on the first stage's matches. A row finds its match by number (M1…), else
+ * by its two teams. Without a date in the sheet, the day comes from the match's round (roundDates: { 1: {m, d}, … }).
+ * Times are kept as written: they are stored in the tournament time zone and the site shows them in that zone.
+ * Matches missing from the tab keep their time. Returns { stages, updated, cleared, warnings }.
+ */
+export function applyMatchTimes(stages, teams, rows, { tz, year, roundDates }) {
+  const warnings = [];
+  const out = JSON.parse(JSON.stringify(stages));
+  const st = out[0];
+  if (!st) return { stages: out, updated: 0, cleared: 0, warnings };
+  const nameOf = new Map(teams.map((t) => [t.id, t.name]));
+  const key = (n) => normFull(String(n).replace(/\([^)]*\)/g, ' ')) || normFull(n);
+  let updated = 0, cleared = 0;
+  for (const r of rows) {
+    let m = r.num ? st.matches.find((x) => x.num === r.num) : null;
+    if (!m) {
+      const want = [key(r.a), key(r.b)].sort().join('|');
+      m = st.matches.find((x) => x.slots.every((s) => nameOf.has(s.team)) && x.slots.map((s) => key(nameOf.get(s.team))).sort().join('|') === want);
+    }
+    if (!m) { warnings.push(`Match times: “${r.text}” is not a match in the bracket.`); continue; }
+    if (r.num && r.a && r.b && m.slots.every((s) => nameOf.has(s.team))) {
+      const inBracket = m.slots.map((s) => key(nameOf.get(s.team))).sort().join('|');
+      const inSheet = [key(r.a), key(r.b)].sort().join('|');
+      const loose = (x) => x.split('|').map((n) => n.replace(/[^a-z0-9]/g, '')).join('|');
+      if (inBracket !== inSheet && loose(inBracket) !== loose(inSheet)) warnings.push(`Match times: M${r.num} is ${m.slots.map((s) => teams.find((t) => t.id === s.team)?.name).join(' vs ')} in the bracket, but “${r.text}” in the sheet. The time was set on M${r.num}.`);
+    }
+    let next = null;
+    if (r.time) {
+      const day = r.date || (m.bracket === '3P' ? roundDates.final : roundDates[m.round]);
+      if (!day) { warnings.push(`Match times: no date for ${r.text}. Add the date to the round title, for example 12/20.`); continue; }
+      const [h, mi] = r.time.split(':').map(Number);
+      next = zonedIso(year, day.m, day.d, h, mi, tz);
+    }
+    if ((m.scheduledAt || null) !== next) { m.scheduledAt = next; if (next) updated++; else cleared++; }
+  }
+  return { stages: out, updated, cleared, warnings };
 }

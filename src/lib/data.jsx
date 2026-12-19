@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
+import { setDisplayZone } from './time.js';
 import { SNAPSHOT } from './env.js';
 import { BYE, maxRound, eliminations, stageWinner, qualifiers } from '../../shared/engine.js';
 
@@ -18,6 +19,7 @@ export function DataProvider({ children }) {
     loading.current = true;
     try {
       const s = await api('/state');
+      if (SNAPSHOT) setDisplayZone(s.settings?.timezone);
       ver.current = s.version;
       setState(s);
       setError(null);
@@ -41,6 +43,7 @@ export function DataProvider({ children }) {
           const { built: b } = await r.json();
           if (built && b !== built) {
             const s = await fetch(`state.json?t=${Date.now()}`, { cache: 'no-store' }).then((x) => x.json());
+            setDisplayZone(s.settings?.timezone);
             setState(s);
           }
           built = b;

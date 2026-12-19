@@ -1,7 +1,7 @@
 // Tests for the Tournament Teams sheet reader and the sync plan. Run: npm run test:sheets
 // Made-up data in the same layout as the real tab (two team blocks side by side, names above the header).
 import assert from 'node:assert/strict';
-import { parseTeamsSheet, planSync } from './sheets.js';
+import { parseTeamsSheet, planSync, cleanTeamName } from './sheets.js';
 
 const HEAD = ['User Type', 'Game ID', 'Player Name', 'Discord Username', '', 'User Type', 'Game ID', 'Player Name', 'Discord Username'];
 const SLOTS = ['Leader ID', 'Player ID 1', 'Player ID 2', 'Player ID 3', 'Player ID 4', 'Substitute Player 1', 'Substitute Player 2'];
@@ -37,6 +37,9 @@ const values = [
 const withLinks = [[], ['', 'TRUE', '', '', '', 'TRUE'], ['', 'GOLF ', '', '', '', ''], ['', 'https://drive.google.com/open?id=abc', '', '', '', 'HOTEL (https://drive.google.com/open?id=def)'], HEAD,
   ...SLOTS.slice(0, 5).map((s, i) => [s, `7700000000${i}`, `G P${i}`, '', '', s, `8800000000${i}`, `H P${i}`, ''])];
 assert.deepEqual(parseTeamsSheet(withLinks).teams.map((t) => t.name), ['GOLF', 'HOTEL'], 'logo links are not team names');
+
+// Decorated team names ("Team SAO ✅") keep only the name.
+assert.deepEqual(['Team SAO ✅', 'Team No', 'Team IC (GST)', 'Team KOD ✅', 'PHT 2', 'Teamwork'].map(cleanTeamName), ['SAO', 'No', 'IC (GST)', 'KOD', 'PHT 2', 'Teamwork']);
 
 // ---------------------------------------------------------------- parsing
 const parsed = parseTeamsSheet(values);

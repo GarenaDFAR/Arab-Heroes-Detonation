@@ -33,7 +33,7 @@ try {
   const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
   const { seedFromStatic } = await import('../server/seed.js');
   const { publicState, HttpError } = await import('../server/tournament.js');
-  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull } = await import('../server/sheets.js');
+  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, fetchMatchTimesValues, parseMatchTimes, applyMatchTimes } = await import('../server/sheets.js');
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
   // Fingerprint key: a separate secret if set, otherwise derived from the Google key (already a secret).
@@ -90,7 +90,26 @@ try {
       roster: t.roster.map((p) => ({ ...p, photo: inline(p.photo) })),
     };
   });
-  const after = { ...before, teams, counts: fresh.counts };
+  let after = { ...before, teams, counts: fresh.counts };
+
+  // Match times from the "Matches Times" tab, kept exactly as written there (shown in the tournament's time zone).
+  // A problem with that tab never blocks the team refresh.
+  try {
+    const timesValues = await fetchMatchTimesValues();
+    if (timesValues) {
+      const parsedTimes = parseMatchTimes(timesValues);
+      const y = Number(new Intl.DateTimeFormat('en', { timeZone: before.settings?.timezone || 'Asia/Riyadh', year: 'numeric' }).format(new Date()));
+      // Days of each round when the sheet gives no date (the bracket's schedule: play-in Dec 19 … final Dec 23).
+      const roundDates = { 1: { m: 12, d: 19 }, 2: { m: 12, d: 20 }, 3: { m: 12, d: 21 }, 4: { m: 12, d: 22 }, 5: { m: 12, d: 23 }, final: { m: 12, d: 23 } };
+      const r = applyMatchTimes(after.stages, after.teams, parsedTimes.rows, { tz: before.settings?.timezone || 'Asia/Riyadh', year: y, roundDates });
+      after = { ...after, stages: r.stages };
+      last.matchTimesUpdated = r.updated + r.cleared;
+      last.warnings.push(...parsedTimes.warnings, ...r.warnings);
+      console.log(`Match times: ${r.updated} set, ${r.cleared} cleared.`);
+    } else console.log('No "Matches Times" tab, so match times were left as they are.');
+  } catch (e) {
+    last.warnings.push(`Match times were not updated: ${e.message}`);
+  }
   fs.writeFileSync(STATE, JSON.stringify(after));
   const changedTeams = new Set(teams.map((t) => t.id)).size !== new Set(before.teams.map((t) => t.id)).size
     || teams.some((t) => !old.has(t.id)) || before.teams.some((t) => !teams.some((x) => x.id === t.id));

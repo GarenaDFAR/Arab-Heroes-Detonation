@@ -1,6 +1,15 @@
 const loc = (lang) => (lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB');
 
-const fmt = (lang, opts, tz) => new Intl.DateTimeFormat(loc(lang), tz ? { ...opts, timeZone: tz } : opts);
+// The published site shows every time exactly as the organisers wrote it (the tournament's time zone), not converted
+// to each visitor's own zone. setDisplayZone is called with that zone; null keeps the visitor's zone (server version).
+let DISPLAY_TZ = null;
+export const setDisplayZone = (tz) => { DISPLAY_TZ = tz || null; };
+export const fixedZone = () => DISPLAY_TZ;
+
+const fmt = (lang, opts, tz) => {
+  const zone = tz || DISPLAY_TZ;
+  try { return new Intl.DateTimeFormat(loc(lang), zone ? { ...opts, timeZone: zone } : opts); } catch { return new Intl.DateTimeFormat(loc(lang), opts); }
+};
 
 export const fmtTime = (iso, lang, tz) => fmt(lang, { hour: '2-digit', minute: '2-digit', hour12: false }, tz).format(new Date(iso));
 export const fmtDay = (iso, lang) => fmt(lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));
@@ -9,6 +18,9 @@ export const fmtDate = (iso, lang) => fmt(lang, { day: 'numeric', month: 'long',
 export const fmtStamp = (iso, lang) => fmt(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 
 export function dayKey(iso) {
+  if (DISPLAY_TZ) {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: DISPLAY_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)); } catch { /* below */ }
+  }
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -22,6 +34,7 @@ export function tzName(tz, lang) {
 
 export const localTzName = (lang) => tzName(Intl.DateTimeFormat().resolvedOptions().timeZone, lang);
 export const sameTz = (tz) => {
+  if (DISPLAY_TZ) return true; // times are already shown in the tournament's zone
   try {
     const now = new Date();
     const a = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(now);

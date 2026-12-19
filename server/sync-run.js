@@ -30,6 +30,10 @@ export function syncTeamsFromValues(values, { confirmRemovals = false, hashId = 
   const locked = new Set(getStages().filter((st) => st.status !== 'setup').flatMap((st) => st.seeding));
   const plan = planSync({ current, sheet, links: kvGet('sheetTeamLinks', {}), lockedTeamIds: locked });
   const active = current.filter((x) => ['approved', 'pending'].includes(x.status)).length;
+  // Many "new" teams at once usually means the team names were changed in the sheet, not that teams joined.
+  if (plan.summary.teamsAdded > Math.max(2, Math.floor(active / 4)) && !confirmRemovals) {
+    throw new HttpError(409, `This refresh would add ${plan.summary.teamsAdded} new teams. That usually means team names were changed in the spreadsheet (they must stay recognisable, for example "SAO"). Nothing was changed.`, { needsConfirm: true, summary: plan.summary });
+  }
   if (plan.summary.teamsRemoved > 0 && plan.summary.teamsRemoved * 2 > active && !confirmRemovals) {
     throw new HttpError(409, `This refresh would remove ${plan.summary.teamsRemoved} of ${active} teams because they are not in the spreadsheet. Nothing was changed.`, { needsConfirm: true, summary: plan.summary });
   }
