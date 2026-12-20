@@ -33,7 +33,7 @@ try {
   const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
   const { seedFromStatic } = await import('../server/seed.js');
   const { publicState, HttpError } = await import('../server/tournament.js');
-  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, fetchMatchTimesValues, parseMatchTimes, applyMatchTimes, fetchResultsValues, parseResults, applyResults } = await import('../server/sheets.js');
+  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, applyMatchTimes, fetchResultsValues, parseResults, applyResults } = await import('../server/sheets.js');
   const engine = await import('../shared/engine.js');
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
@@ -93,38 +93,29 @@ try {
   });
   let after = { ...before, teams, counts: fresh.counts };
 
-  // Results from the "Results" tab: scores and forfeits; winners move on in the bracket. Never blocks the team refresh.
+  // The matches tab ("Tournament Matchs"): results (scores, forfeits; winners move on) and each match's time and date,
+  // kept exactly as written (shown in the tournament's time zone). Problems here never block the team refresh.
   try {
-    const resultValues = await fetchResultsValues();
-    if (resultValues) {
-      const parsedResults = parseResults(resultValues);
-      const r = applyResults(after.stages, after.teams, parsedResults.rows, engine);
+    const matchValues = await fetchResultsValues();
+    if (matchValues) {
+      const parsed = parseResults(matchValues);
+      const r = applyResults(after.stages, after.teams, parsed.rows, engine);
       after = { ...after, stages: r.stages };
       last.resultsUpdated = r.updated;
-      last.warnings.push(...parsedResults.warnings, ...r.warnings);
-      console.log(`Results: ${r.updated} changed.`);
-    } else console.log('No "Results" tab, so results were left as they are.');
-  } catch (e) {
-    last.warnings.push(`Results were not updated: ${e.message}`);
-  }
-
-  // Match times from the "Matches Times" tab, kept exactly as written there (shown in the tournament's time zone).
-  // A problem with that tab never blocks the team refresh.
-  try {
-    const timesValues = await fetchMatchTimesValues();
-    if (timesValues) {
-      const parsedTimes = parseMatchTimes(timesValues);
-      const y = Number(new Intl.DateTimeFormat('en', { timeZone: before.settings?.timezone || 'Asia/Riyadh', year: 'numeric' }).format(new Date()));
-      // Days of each round when the sheet gives no date (the bracket's schedule: play-in Dec 19 … final Dec 23).
+      last.warnings.push(...parsed.warnings, ...r.warnings);
+      // Times: rows with a time column; a row without a date takes the day of its round (play-in Dec 19 … final Dec 23).
+      const tz = before.settings?.timezone || 'Asia/Riyadh';
+      const y = Number(new Intl.DateTimeFormat('en', { timeZone: tz, year: 'numeric' }).format(new Date()));
       const roundDates = { 1: { m: 12, d: 19 }, 2: { m: 12, d: 20 }, 3: { m: 12, d: 21 }, 4: { m: 12, d: 22 }, 5: { m: 12, d: 23 }, final: { m: 12, d: 23 } };
-      const r = applyMatchTimes(after.stages, after.teams, parsedTimes.rows, { tz: before.settings?.timezone || 'Asia/Riyadh', year: y, roundDates });
-      after = { ...after, stages: r.stages };
-      last.matchTimesUpdated = r.updated + r.cleared;
-      last.warnings.push(...parsedTimes.warnings, ...r.warnings);
-      console.log(`Match times: ${r.updated} set, ${r.cleared} cleared.`);
-    } else console.log('No "Matches Times" tab, so match times were left as they are.');
+      const timeRows = parsed.rows.filter((x) => x.hasTime).map((x) => ({ time: x.time, date: x.date, num: null, a: x.a, b: x.b, text: x.text }));
+      const tr = applyMatchTimes(after.stages, after.teams, timeRows, { tz, year: y, roundDates });
+      after = { ...after, stages: tr.stages };
+      last.matchTimesUpdated = tr.updated + tr.cleared;
+      last.warnings.push(...tr.warnings.map((w) => w.replace(/^Match times:/, 'Matches:')));
+      console.log(`Matches tab: ${r.updated} results changed, ${tr.updated} times set, ${tr.cleared} cleared.`);
+    } else console.log('No matches tab, so results and times were left as they are.');
   } catch (e) {
-    last.warnings.push(`Match times were not updated: ${e.message}`);
+    last.warnings.push(`Results and match times were not updated: ${e.message}`);
   }
   fs.writeFileSync(STATE, JSON.stringify(after));
   const changedTeams = new Set(teams.map((t) => t.id)).size !== new Set(before.teams.map((t) => t.id)).size

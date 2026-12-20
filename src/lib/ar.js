@@ -947,6 +947,9 @@ export const AR = {
   'Match times changed from the “Matches Times” tab: {n}.': 'مواعيد المباريات التي تغيّرت من تبويب “Matches Times”: {n}.',
   'Results changed from the “Results” tab: {n}.': 'النتائج التي تغيّرت من تبويب “Results”: {n}.',
   'One refresh updates the teams and players (“Tournament Teams”), the results (“Results”) and the match times (“Matches Times”). Change the spreadsheet first, then refresh here.': 'تحديث واحد يحدّث الفرق واللاعبين (“Tournament Teams”) والنتائج (“Results”) ومواعيد المباريات (“Matches Times”). عدّل الجدول أولاً ثم حدّث من هنا.',
+  'One refresh updates the teams and players (“Tournament Teams”) and the results and match times (“Tournament Matchs”). Change the spreadsheet first, then refresh here.': 'تحديث واحد يحدّث الفرق واللاعبين (“Tournament Teams”) والنتائج ومواعيد المباريات (“Tournament Matchs”). عدّل الجدول أولاً ثم حدّث من هنا.',
+  'Results changed: {n}.': 'النتائج التي تغيّرت: {n}.',
+  'Match times changed: {n}.': 'مواعيد المباريات التي تغيّرت: {n}.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

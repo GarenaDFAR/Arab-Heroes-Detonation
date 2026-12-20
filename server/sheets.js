@@ -124,7 +124,7 @@ async function fetchTabs(tests) {
   const sheets = ((await meta.json()).sheets || []).map((s) => s.properties);
   const out = [];
   for (const test of tests) {
-    const tab = sheets.find((p) => test(p.title)) || (test === tests[0] && SHEET_GID ? sheets.find((p) => String(p.sheetId) === String(SHEET_GID)) : null);
+    const tab = sheets.find((p) => test(p.title, p.sheetId)) || (test === tests[0] && SHEET_GID ? sheets.find((p) => String(p.sheetId) === String(SHEET_GID)) : null);
     if (!tab) { out.push(null); continue; }
     const range = `'${tab.title.replace(/'/g, "''")}'!A1:Z2000`;
     // FORMATTED_VALUE: times come back exactly as written in the sheet ("21:00").
@@ -469,13 +469,43 @@ export function applyMatchTimes(stages, teams, rows, { tz, year, roundDates }) {
 }
 
 // ---------------------------------------------------------------- results
-/** Read the "Results" tab, or null when the spreadsheet has no such tab. */
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  يناير: 1, فبراير: 2, مارس: 3, أبريل: 4, ابريل: 4, مايو: 5, يونيو: 6, يوليو: 7, أغسطس: 8, اغسطس: 8, سبتمبر: 9, أكتوبر: 10, اكتوبر: 10, نوفمبر: 11, ديسمبر: 12 };
+/** "21:00", "9:00 PM", "9:00 مساءً" → "21:00"; '' when empty; null when not a time. */
+export function parseClock(s) {
+  const v = String(s || '').trim();
+  if (!v) return '';
+  const t = /^(\d{1,2})[:.](\d{2})\s*(am|pm|ص|م|صباحا|صباحاً|مساءا|مساءً|مساء)?$/i.exec(v);
+  if (!t) return null;
+  let h = Number(t[1]);
+  const suf = t[3] || '';
+  if (/pm|م|مساء/i.test(suf) && h < 12) h += 12;
+  if (/am|ص|صباح/i.test(suf) && h === 12) h = 0;
+  return h > 23 || Number(t[2]) > 59 ? null : `${String(h).padStart(2, '0')}:${t[2]}`;
+}
+/** "Dec 19", "19 Dec", "19 ديسمبر", "12/19", "19/12" → { m, d } (or null). */
+export function parseDay(s) {
+  const v = String(s || '').trim().toLowerCase();
+  if (!v) return null;
+  let m = /([a-z\u0600-\u06ff]+)\.?\s*(\d{1,2})/i.exec(v) || null;
+  if (m && MONTHS[m[1].slice(0, 3)] && !/[\u0600-\u06ff]/.test(m[1])) return { m: MONTHS[m[1].slice(0, 3)], d: Number(m[2]) };
+  m = /(\d{1,2})\s*([a-z\u0600-\u06ff]+)/i.exec(v);
+  if (m) { const k = /[\u0600-\u06ff]/.test(m[2]) ? m[2] : m[2].slice(0, 3); if (MONTHS[k]) return { m: MONTHS[k], d: Number(m[1]) }; }
+  m = /(\d{1,2})\s*[/.-]\s*(\d{1,2})/.exec(v);
+  if (m) { const [a, b] = [Number(m[1]), Number(m[2])]; const [mo, d] = a > 12 ? [b, a] : [a, b]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return { m: mo, d }; }
+  return null;
+}
+/** Read the matches tab ("Tournament Matchs", formerly "Results"), or null when there is none. */
 export async function fetchResultsValues() {
   if (process.env.SHEET_VALUES_FILE) {
     const f = process.env.SHEET_RESULTS_FILE;
     return f ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
   }
-  return (await fetchTabs([(title) => /^\s*results?\s*$/i.test(title) || /النتائج/.test(title)]))[0];
+  // The tab was renamed (Results → Tournament Matchs), so it is found by its id first, else by a likely name.
+  const id = process.env.SHEET_MATCHES_GID || '545570424';
+  const [byId] = await fetchTabs([(_title, sheetId) => String(sheetId) === String(id)]);
+  if (byId) return byId;
+  return (await fetchTabs([(title) => !/team/i.test(title) && (/match|result|نتائج|مباريات/i.test(title))]))[0];
 }
 
 /**
@@ -497,7 +527,7 @@ export function parseResults(values) {
     const a = find(/فرق\s*(ا|أ)ول|فريق\s*(ا|أ)ول|^team\s*1$|^team\s*a$|^home$/i);
     const s = find(/^النتائج$|^النتيجة$|^results?$|^score$/i);
     const b = find(/فريق\s*(الثاني|التاني|ثاني)|^team\s*2$|^team\s*b$|^away$/i);
-    if (a > -1 && b > -1) { col = { a, b, s: s > -1 ? s : a + 1, note: find(/ملاحظات|^notes?$/i) }; continue; }
+    if (a > -1 && b > -1) { col = { a, b, s: s > -1 ? s : a + 1, note: find(/ملاحظات|^notes?$/i), time: find(/التوقيت|الوقت|^time$/i), date: find(/التاريخ|^date$/i) }; continue; }
     if (!col) continue;
     const ta = cells[col.a], tb = cells[col.b];
     if (!ta || !tb) continue;
@@ -513,7 +543,13 @@ export function parseResults(values) {
       if (inA !== inB) forfeitTeam = inA ? ta : tb;
       else warnings.push(`Results: ${text} mentions a withdrawal, but not which team. Name the team in the notes (for example “انسحب فريق ${tb}”).`);
     }
-    out.push({ a: ta, b: tb, score: m ? [Number(m[1]), Number(m[2])] : null, forfeitTeam, note, text });
+    const timeRaw = col.time > -1 ? cells[col.time] || '' : '';
+    const time = parseClock(timeRaw);
+    if (time === null) warnings.push(`Matches: “${timeRaw}” for ${text} is not a valid time (write it like 21:00).`);
+    const dateRaw = col.date > -1 ? cells[col.date] || '' : '';
+    const date = parseDay(dateRaw);
+    if (dateRaw && !date) warnings.push(`Matches: “${dateRaw}” for ${text} is not a date the site understands (write it like Dec 19).`);
+    out.push({ a: ta, b: tb, score: m ? [Number(m[1]), Number(m[2])] : null, forfeitTeam, note, text, time: time || '', date, hasTime: col.time > -1 });
   }
   if (!col && rows.some((r) => (r || []).some((x) => clean(x)))) warnings.push('Results: the header row (فرق اول | النتائج | فريق التاني) was not found, so no results were read.');
   return { rows: out, warnings };
