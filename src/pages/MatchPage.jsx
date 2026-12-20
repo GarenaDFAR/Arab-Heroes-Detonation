@@ -81,7 +81,7 @@ export default function MatchPage({ stageId, matchId }) {
             </div>
           ) : <div className="mx-vs metal">VS</div>}
           {live && <span className="chip chip-live">{t('LIVE')}</span>}
-          {done && <span className="chip chip-gold">{m.result.forfeit != null ? t('Forfeit') : t('Final')}</span>}
+          {done && <span className="chip chip-gold">{m.result.forfeit != null ? t('Forfeit') : t('Finished')}</span>}
           {m.status === 'pending' && <span className="chip">{t('Waiting for teams')}</span>}
           {done && <div style={{ fontWeight: 700 }}>{t('{team} win', { team: teamName(m.winner) })}</div>}
           {m.scheduledAt && (

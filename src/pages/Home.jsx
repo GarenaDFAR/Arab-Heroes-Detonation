@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLang } from '../lib/i18n.jsx';
-import { useData } from '../lib/data.jsx';
+import { useData, roundName } from '../lib/data.jsx';
 import { Link } from '../lib/router.jsx';
 import { TeamLogo, logoOf, TICKET_IMG, HERO_IMG, HERO_SRCSET, PRIZE_ART } from '../components/brand.jsx';
 import { MatchRow } from '../components/matches.jsx';
@@ -138,32 +138,28 @@ export default function Home() {
           </div>
         </section>
 
-        {stages.length > 0 && (
-          <section className="section">
-            <div className="section-head"><h2 className="section-title">{t('Tournament path')}</h2></div>
-            <div className="stage-path">
-              {stages.map((st, i) => {
-                const est = estimateStage(st.type, st.config, st.size);
-                const pct = st.progress.total ? Math.round((st.progress.done / st.progress.total) * 100) : 0;
-                return (
-                  <Link key={st.id} to={`/bracket/${st.id}`} className="stage-card topline">
-                    <span className="idx num">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="eyebrow">{t('Stage {n}', { n: i + 1 })}</span>
-                    <h3>{st.name}</h3>
-                    <span className="dim" style={{ fontSize: 14 }}>{stageSummary(st, t)}</span>
-                    <span className="muted" style={{ fontSize: 13 }}>{t('{n} teams', { n: st.size })} · {t('{n} matches', { n: est.matches + (est.extra ? '+' : '') })}</span>
-                    <div className="row" style={{ marginTop: 'auto' }}>
-                      <div className="progress grow"><i style={{ width: `${pct}%` }} /></div>
-                      <span className={`chip ${st.complete ? 'chip-ok' : st.status === 'live' ? 'chip-live' : ''}`}>
-                        {st.complete ? t('Complete') : st.status === 'live' ? t('Live') : t('Upcoming')}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        {stages.length > 0 && (() => {
+          // Where the tournament is now: the first unfinished stage and its earliest round with matches still to play.
+          const st = stages.find((x) => !x.complete) || stages[stages.length - 1];
+          const open = st.matches.filter((m) => !m.ghost && m.status !== 'done' && m.status !== 'bye');
+          const next = open.sort((x, y) => (x.bracket === y.bracket ? x.round - y.round : 0))[0];
+          const live = st.matches.some((m) => m.status === 'live');
+          const label = st.complete ? t('Complete') : st.status === 'setup' ? t('Upcoming') : next ? roundName(st, next.bracket, next.round, t) : st.name;
+          const pct = st.progress.total ? Math.round((st.progress.done / st.progress.total) * 100) : 0;
+          return (
+            <section className="section" style={{ paddingTop: 0 }}>
+              <Link to={`/bracket/${st.id}`} className="now-strip">
+                <div className="stack" style={{ '--gap': '2px' }}>
+                  <span className="k">{st.complete ? t('Tournament') : t('Now')}</span>
+                  <span className="v">{label}</span>
+                </div>
+                <span className="meta">{st.name} · {t('{d} of {n} matches played', { d: st.progress.done, n: st.progress.total })}</span>
+                {live && <span className="chip chip-live">{t('Live')}</span>}
+                <div className="progress bar"><i style={{ width: `${pct}%` }} /></div>
+              </Link>
+            </section>
+          );
+        })()}
 
         {state.teams.length > 0 && (
           <section className="section">
