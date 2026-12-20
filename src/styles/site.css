@@ -375,10 +375,11 @@
 .stage-tab .t { font-weight: 700; font-size: 15px; }
 
 /* ---------- home: where the tournament is now ---------- */
-.now-strip { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line-2); border-inline-start: 3px solid var(--gold); }
+.now-strip { display: inline-flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; max-width: 100%; padding: 12px 18px; background: var(--panel); border: 1px solid var(--line-2); border-inline-start: 3px solid var(--gold); }
 .now-strip:hover { border-color: var(--line-3); border-inline-start-color: var(--gold-hi); }
 .now-strip .k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-3); }
 [dir='rtl'] .now-strip .k { letter-spacing: 0; font-size: 12.5px; }
 .now-strip .v { font-size: 18px; font-weight: 700; }
 .now-strip .meta { font-size: 13.5px; color: var(--text-2); }
-.now-strip .bar { flex: 1 1 140px; min-width: 120px; max-width: 320px; margin-inline-start: auto; }
+.now-strip .bar { width: 160px; flex: none; }
+@media (max-width: 640px) { .now-strip { display: flex; } .now-strip .bar { width: auto; flex: 1 1 120px; } }

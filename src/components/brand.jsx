@@ -245,7 +245,6 @@ export function Footer() {
             <SocialLinks settings={settings} />
             {settings.streamUrl && <a href={settings.streamUrl} target="_blank" rel="noreferrer">{t('Live stream')}</a>}
             <Link to="/rules">{t('Rules')}</Link>
-            <Link to={SNAPSHOT ? '/admin' : '/staff'} className="footer-admin"><AdminIcon size={14} />{t('Admin sign in')}</Link>
           </div>
         </div>
       </div>
