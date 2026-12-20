@@ -33,7 +33,8 @@ try {
   const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
   const { seedFromStatic } = await import('../server/seed.js');
   const { publicState, HttpError } = await import('../server/tournament.js');
-  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, fetchMatchTimesValues, parseMatchTimes, applyMatchTimes } = await import('../server/sheets.js');
+  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, fetchMatchTimesValues, parseMatchTimes, applyMatchTimes, fetchResultsValues, parseResults, applyResults } = await import('../server/sheets.js');
+  const engine = await import('../shared/engine.js');
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
   // Fingerprint key: a separate secret if set, otherwise derived from the Google key (already a secret).
@@ -91,6 +92,21 @@ try {
     };
   });
   let after = { ...before, teams, counts: fresh.counts };
+
+  // Results from the "Results" tab: scores and forfeits; winners move on in the bracket. Never blocks the team refresh.
+  try {
+    const resultValues = await fetchResultsValues();
+    if (resultValues) {
+      const parsedResults = parseResults(resultValues);
+      const r = applyResults(after.stages, after.teams, parsedResults.rows, engine);
+      after = { ...after, stages: r.stages };
+      last.resultsUpdated = r.updated;
+      last.warnings.push(...parsedResults.warnings, ...r.warnings);
+      console.log(`Results: ${r.updated} changed.`);
+    } else console.log('No "Results" tab, so results were left as they are.');
+  } catch (e) {
+    last.warnings.push(`Results were not updated: ${e.message}`);
+  }
 
   // Match times from the "Matches Times" tab, kept exactly as written there (shown in the tournament's time zone).
   // A problem with that tab never blocks the team refresh.

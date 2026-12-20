@@ -135,7 +135,7 @@ function RefreshPanel({ repo, token, user, onBusy, onDone }) {
           <div style={{ minWidth: 0 }}>
             <div className="eyebrow">{t('Admin · Source of truth')}</div>
             <h2 className="sync-title">{t('Tournament spreadsheet')}</h2>
-            <small className="dim">{t('Teams and players come from the “{tab}” tab. Change registrations in the spreadsheet, then refresh here.', { tab: 'Tournament Teams' })}</small>
+            <small className="dim">{t('One refresh updates the teams and players (“Tournament Teams”), the results (“Results”) and the match times (“Matches Times”). Change the spreadsheet first, then refresh here.')}</small>
           </div>
         </div>
         <button className="btn btn-gold sync-btn" onClick={() => run(false)} disabled={busy} aria-busy={busy}>
@@ -168,6 +168,7 @@ function RefreshPanel({ repo, token, user, onBusy, onDone }) {
             <Stat k={t('Last synchronization')} v={fmtStamp(last.at, lang)} />
           </div>
           <small className="hint">{t('{p} players removed from rosters, {t} teams removed from the site, {m} players moved to another team.', { p: last.playersRemoved || 0, t: last.teamsRemoved || 0, m: last.playersMoved || 0 })}</small>
+          {last.resultsUpdated != null && <small className="hint">{t('Results changed from the “Results” tab: {n}.', { n: last.resultsUpdated })}</small>}
           {last.matchTimesUpdated != null && <small className="hint">{t('Match times changed from the “Matches Times” tab: {n}.', { n: last.matchTimesUpdated })}</small>}
           {last.warnings?.length > 0 && (
             <details className="sync-warn">

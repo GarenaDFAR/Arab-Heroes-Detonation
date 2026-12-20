@@ -467,3 +467,108 @@ export function applyMatchTimes(stages, teams, rows, { tz, year, roundDates }) {
   }
   return { stages: out, updated, cleared, warnings };
 }
+
+// ---------------------------------------------------------------- results
+/** Read the "Results" tab, or null when the spreadsheet has no such tab. */
+export async function fetchResultsValues() {
+  if (process.env.SHEET_VALUES_FILE) {
+    const f = process.env.SHEET_RESULTS_FILE;
+    return f ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+  }
+  return (await fetchTabs([(title) => /^\s*results?\s*$/i.test(title) || /النتائج/.test(title)]))[0];
+}
+
+/**
+ * Rows of the "Results" tab: a header (… | فرق اول | النتائج | فريق التاني | … | ملاحظات), then one row per match:
+ * team 1, "2  VS  1" (or empty / "VS" when not played), team 2, notes. A note saying a team withdrew
+ * ("انسحب فريق GFA …") makes it a forfeit win for the other team. Returns [{ a, b, score: [x, y] | null,
+ * forfeitTeam: name | null, note, text }] and warnings.
+ */
+export function parseResults(values) {
+  const rows = Array.isArray(values) ? values : [];
+  const warnings = [];
+  const out = [];
+  const clean = (v) => String(v ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+  let col = null; // column positions from the header row
+  for (const r of rows) {
+    const cells = (r || []).map(clean);
+    if (!cells.some(Boolean)) continue;
+    const find = (re) => cells.findIndex((x) => re.test(x));
+    const a = find(/فرق\s*(ا|أ)ول|فريق\s*(ا|أ)ول|^team\s*1$|^team\s*a$|^home$/i);
+    const s = find(/^النتائج$|^النتيجة$|^results?$|^score$/i);
+    const b = find(/فريق\s*(الثاني|التاني|ثاني)|^team\s*2$|^team\s*b$|^away$/i);
+    if (a > -1 && b > -1) { col = { a, b, s: s > -1 ? s : a + 1, note: find(/ملاحظات|^notes?$/i) }; continue; }
+    if (!col) continue;
+    const ta = cells[col.a], tb = cells[col.b];
+    if (!ta || !tb) continue;
+    const raw = cells[col.s] || '';
+    const note = col.note > -1 ? cells[col.note] || '' : '';
+    const text = `${ta} vs ${tb}`;
+    const m = /(\d+)\s*(?:vs\.?|-|–|—|:|ضد)\s*(\d+)/i.exec(raw);
+    let forfeitTeam = null;
+    if (/انسحب|منسحب|withdr|forfeit|\bff\b|غياب|لم يحضر/i.test(`${note} ${raw}`)) {
+      const k = (n) => normFull(cleanTeamName(String(n).replace(/\([^)]*\)/g, ' ')));
+      const hay = normFull(`${note} ${raw}`);
+      const inA = hay.includes(k(ta)), inB = hay.includes(k(tb));
+      if (inA !== inB) forfeitTeam = inA ? ta : tb;
+      else warnings.push(`Results: ${text} mentions a withdrawal, but not which team. Name the team in the notes (for example “انسحب فريق ${tb}”).`);
+    }
+    out.push({ a: ta, b: tb, score: m ? [Number(m[1]), Number(m[2])] : null, forfeitTeam, note, text });
+  }
+  if (!col && rows.some((r) => (r || []).some((x) => clean(x)))) warnings.push('Results: the header row (فرق اول | النتائج | فريق التاني) was not found, so no results were read.');
+  return { rows: out, warnings };
+}
+
+/**
+ * Put the results of the "Results" tab on the first stage. A row finds its match by its two teams (a pair meets once);
+ * results are applied in order and winners advance, so later rounds work once earlier ones are in. Rows without a
+ * score are skipped; a result missing from the sheet is never erased. engine = { resolveStage, normaliseResult,
+ * bestOfFor, downstream }. Returns { stages, updated, warnings }.
+ */
+export function applyResults(stages, teams, rows, engine) {
+  const warnings = [];
+  const out = JSON.parse(JSON.stringify(stages));
+  const st = out[0];
+  if (!st || st.status === 'setup') return { stages: out, updated: 0, warnings: rows.some((r) => r.score || r.forfeitTeam) ? ['Results: the bracket has not started yet, so results were not applied.'] : [] };
+  const k = (n) => normFull(cleanTeamName(String(n).replace(/\([^)]*\)/g, ' '))) || normFull(n);
+  const byKey = new Map();
+  for (const t of teams) { byKey.set(k(t.name), t.id); byKey.set(normFull(t.name), t.id); }
+  let updated = 0;
+  let todo = rows.filter((r) => r.score || r.forfeitTeam);
+  for (let pass = 0; pass < 8 && todo.length; pass++) {
+    const left = [];
+    for (const r of todo) {
+      const ia = byKey.get(k(r.a)) ?? byKey.get(normFull(r.a)), ib = byKey.get(k(r.b)) ?? byKey.get(normFull(r.b));
+      if (ia == null || ib == null) { warnings.push(`Results: “${r.text}”: ${ia == null ? r.a : r.b} is not a team on the site.`); continue; }
+      const m = st.matches.find((x) => x.slots.length === 2 && x.slots.map((s) => s.team).sort().join() === [ia, ib].sort().join());
+      if (!m) { left.push(r); continue; }
+      const flip = m.slots[0].team !== ia; // the sheet's first team is the bracket's second slot
+      let input;
+      if (r.forfeitTeam) {
+        const who = byKey.get(k(r.forfeitTeam)) ?? byKey.get(normFull(r.forfeitTeam));
+        input = { forfeit: m.slots[0].team === who ? 0 : 1 };
+      } else input = { score: flip ? [r.score[1], r.score[0]] : r.score };
+      const { result, error } = engine.normaliseResult(input, engine.bestOfFor(st, m));
+      if (error) { warnings.push(`Results: “${r.text}” ${r.score ? r.score.join('–') : ''}: ${error}.`); continue; }
+      const same = m.result && m.result.winner === result.winner && String(m.result.score) === String(result.score) && (m.result.forfeit ?? null) === (result.forfeit ?? null);
+      if (same) continue;
+      if (m.result && m.result.winner !== result.winner) {
+        const later = engine.downstream(st, m.id).filter((d) => d.result);
+        if (later.length) {
+          for (const d of later) { d.result = null; d.live = false; }
+          warnings.push(`Results: the winner of ${r.text} changed, so ${later.length} later result(s) were cleared. Check them in the sheet.`);
+        }
+      }
+      m.result = result;
+      m.live = false;
+      engine.resolveStage(st);
+      updated++;
+    }
+    if (left.length === todo.length) {
+      for (const r of left) warnings.push(`Results: “${r.text}” is not a match in the bracket (yet).`);
+      break;
+    }
+    todo = left;
+  }
+  return { stages: out, updated, warnings };
+}

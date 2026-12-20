@@ -945,6 +945,8 @@ export const AR = {
   'Could not load the player details.': 'تعذّر تحميل بيانات اللاعبين.',
   'The player details were saved with another admin token. Press Refresh Data to update them.': 'حُفظت بيانات اللاعبين برمز مشرفين آخر. اضغط «تحديث البيانات» لتحديثها.',
   'Match times changed from the “Matches Times” tab: {n}.': 'مواعيد المباريات التي تغيّرت من تبويب “Matches Times”: {n}.',
+  'Results changed from the “Results” tab: {n}.': 'النتائج التي تغيّرت من تبويب “Results”: {n}.',
+  'One refresh updates the teams and players (“Tournament Teams”), the results (“Results”) and the match times (“Matches Times”). Change the spreadsheet first, then refresh here.': 'تحديث واحد يحدّث الفرق واللاعبين (“Tournament Teams”) والنتائج (“Results”) ومواعيد المباريات (“Matches Times”). عدّل الجدول أولاً ثم حدّث من هنا.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

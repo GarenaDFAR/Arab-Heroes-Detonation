@@ -121,3 +121,14 @@ assert.equal(moved.summary.playersAdded, 0, 'no duplicate player is created');
 assert.equal(moved.summary.playersRemoved, 0);
 
 console.log('sheets.test.js: all checks passed');
+
+// ---------------------------------------------------------------- results tab
+{
+  const { parseResults } = await import('./sheets.js');
+  const r = parseResults([[], ['Day 1'], ['صور النتائج', 'نظام المرحلة', 'فرق اول', 'النتائج', 'فريق التاني', 'التوقيت', 'ملاحظات'],
+    ['', 'BO3', 'ALPHA', 'VS', 'BRAVO', '21:00', 'انسحب فريق BRAVO قبل انطلاق المباريات'],
+    ['x', 'BO3', 'Team CHARLIE ✅', '2  VS  1', 'DELTA'], ['x', 'BO3', 'ECHO', '0-2', 'FOX'], ['x', 'BO3', 'GOLF', 'VS', 'HOTEL']]);
+  assert.deepEqual(r.rows.map((x) => [x.score, x.forfeitTeam]), [[null, 'BRAVO'], [[2, 1], null], [[0, 2], null], [null, null]]);
+  assert.equal(r.warnings.length, 0);
+}
+console.log('sheets.test.js: results checks passed');
