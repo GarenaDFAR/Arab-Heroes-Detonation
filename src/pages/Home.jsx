@@ -147,14 +147,11 @@ export default function Home() {
           const label = st.complete ? t('Complete') : st.status === 'setup' ? t('Upcoming') : next ? roundName(st, next.bracket, next.round, t) : st.name;
           const pct = st.progress.total ? Math.round((st.progress.done / st.progress.total) * 100) : 0;
           return (
-            <section className="section" style={{ paddingTop: 0 }}>
+            <section className="section">
               <Link to={`/bracket/${st.id}`} className="now-strip">
-                <div className="stack" style={{ '--gap': '2px' }}>
-                  <span className="k">{st.complete ? t('Tournament') : t('Now')}</span>
-                  <span className="v">{label}</span>
-                </div>
+                <span className="k">{st.complete ? t('Tournament') : t('Now')}</span>
+                <span className="v row" style={{ '--gap': '10px' }}>{label}{live && <span className="chip chip-live">{t('Live')}</span>}</span>
                 <span className="meta">{st.name} · {t('{d} of {n} matches played', { d: st.progress.done, n: st.progress.total })}</span>
-                {live && <span className="chip chip-live">{t('Live')}</span>}
                 <div className="progress bar"><i style={{ width: `${pct}%` }} /></div>
               </Link>
             </section>
