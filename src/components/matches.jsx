@@ -95,6 +95,8 @@ export function MatchRow({ st, m, showContext = true, perspective }) {
         {done || live
           ? <span className="score num">{done ? `${scoreText(m, 0)} : ${scoreText(m, 1)}` : t('vs')}</span>
           : <span className="score muted" style={{ fontSize: 15 }}>{t('vs')}</span>}
+        {/* On phones the time column is hidden, so the time shows here instead. */}
+        {!done && !live && <span className="when-m num">{m.scheduledAt ? `${fmtDay(m.scheduledAt, lang)} · ${fmtTime(m.scheduledAt, lang)}` : t('TBD')}</span>}
         {resultTag}
         {showContext && <span className="ctx">{st.name} · {matchContext(st, m, t)}</span>}
         {live && m.stream && <span className="chip chip-red"><Tv />{t('Watch')}</span>}
