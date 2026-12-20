@@ -1,7 +1,7 @@
 {
-  "requestId": "rmxumujjrkqpq",
-  "by": "dfmena3",
-  "at": "2026-12-19T16:29:19.474Z",
+  "requestId": "rmxvoqkj7r7pk",
+  "by": "dfmena4",
+  "at": "2026-12-20T10:11:00.875Z",
   "ok": true,
   "teamsInSheet": 22,
   "teamsUpdated": 1,
@@ -23,5 +23,6 @@
     "GFA: two players are called “GF・داقوق”. The second one is shown as “GF・داقوق (2)”.",
     "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”."
   ],
+  "resultsUpdated": 0,
   "matchTimesUpdated": 0
 }
