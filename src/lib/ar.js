@@ -952,6 +952,7 @@ export const AR = {
   'Match times changed: {n}.': 'مواعيد المباريات التي تغيّرت: {n}.',
   'Now': 'الآن',
   'Tournament': 'البطولة',
+  'One refresh updates the teams and players (“Tournament Teams”), the results and match times (“Tournament Matchs”) and the map-by-map results and live matches (“المباريات”). Change the spreadsheet first, then refresh here.': 'تحديث واحد يحدّث الفرق واللاعبين (“Tournament Teams”) والنتائج والمواعيد (“Tournament Matchs”) ونتائج الخرائط والمباريات الجارية (“المباريات”). عدّل الجدول أولاً ثم حدّث من هنا.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

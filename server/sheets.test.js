@@ -132,3 +132,34 @@ console.log('sheets.test.js: all checks passed');
   assert.equal(r.warnings.length, 0);
 }
 console.log('sheets.test.js: results checks passed');
+
+// ---------------------------------------------------------------- the المباريات tab (map by map)
+{
+  const { parseMapsTab, applyMapResults } = await import('./sheets.js');
+  const E = await import('../shared/engine.js');
+  const H = ['', 'صور نتائج', 'المواجهة (الفريق 1 vs الفريق 2)', 'وقت المباراة', 'رقم المباراة', 'الفريق المدافع', 'الفريق المهاجم', 'اسم الخريطة (Map)', 'نتيجة الفريق 1', 'نتيجة الفريق 2', 'الفائز', 'حالة المباراة'];
+  const p = parseMapsTab([['', 'الدور 16 – اليوم التاني'], H,
+    ['', 'x', 'ALPHA  VS  BRAVO', '21:00', 'المباراة الأولى', 'BRAVO', 'ALPHA', 'SHARIQ MANOR', 'ALPHA:  7', 'BRAVO:  0', 'ALPHA', 'مكتملة'],
+    ['', 'x', 'ALPHA  VS  BRAVO', '21:00', 'المباراة الثانية', 'ALPHA', 'BRAVO', 'POWER STATION', 'ALPHA:  5', 'BRAVO:  7', 'BRAVO', 'مكتملة'],
+    ['', 'x', 'ALPHA  VS  BRAVO', '21:00', 'المباراة الثالثة', 'BRAVO', 'ALPHA', 'TRANSIT', 'ALPHA:  7', 'BRAVO:  3', 'ALPHA', 'مكتملة'],
+    ['', '', 'CHARLIE  VS  DELTA', '22:00', 'المباراة الأولى', 'CHARLIE', 'DELTA', 'SHARIQ MANOR', 'CHARLIE:  0', 'DELTA:  0', '', 'جارية']]);
+  assert.equal(p.groups.length, 2, 'the header row is not a match');
+  assert.deepEqual([p.groups[0].day, p.groups[0].time, p.groups[0].maps.length], [2, '21:00', 3]);
+  // a tiny 4-team bracket: ALPHA–BRAVO and CHARLIE–DELTA in round 1
+  const teams = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'].map((name, i) => ({ id: i + 1, name }));
+  const stage = { type: 'single_elim', status: 'live', size: 4, seeding: [1, 3, 4, 2], config: { bestOf: 3, finalBestOf: 3 }, matches: [] };
+  E.rebuildStage(stage);
+  stage.status = 'live'; E.resolveStage(stage);
+  const maps = [{ id: 'shariq-manor', name: 'Shariq Manor' }, { id: 'power-station', name: 'Power Station' }, { id: 'transit', name: 'Transit' }];
+  const r = applyMapResults([stage], teams, maps, p.groups, E, { tz: 'Asia/Riyadh', year: 2026, dayOne: { m: 12, d: 19 } });
+  const m1 = r.stages[0].matches.find((m) => m.slots.some((s) => s.team === 1) && m.round === 1);
+  const m2 = r.stages[0].matches.find((m) => m.slots.some((s) => s.team === 3) && m.round === 1);
+  assert.equal(m1.result.winner, m1.slots.findIndex((s) => s.team === 1), 'ALPHA wins 2-1');
+  assert.deepEqual(m1.result.games.map((g) => g.map), ['shariq-manor', 'power-station', 'transit']);
+  assert.equal(m1.scheduledAt, '2026-12-20T18:00:00.000Z', 'day 2 = 20 Dec, 21:00 Riyadh');
+  assert.ok(m2.live && !m2.result, 'a match being played is live');
+  assert.equal(r.warnings.length, 0, r.warnings.join('; '));
+  const again = applyMapResults(r.stages, teams, maps, parseMapsTab([['', 'الدور 16 – اليوم التاني'], H]).groups, E, { tz: 'Asia/Riyadh', year: 2026, dayOne: { m: 12, d: 19 } });
+  assert.equal(again.results + again.live + again.times, 0);
+}
+console.log('sheets.test.js: المباريات checks passed');

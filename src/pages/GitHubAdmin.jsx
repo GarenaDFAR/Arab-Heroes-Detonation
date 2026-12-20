@@ -135,7 +135,7 @@ function RefreshPanel({ repo, token, user, onBusy, onDone }) {
           <div style={{ minWidth: 0 }}>
             <div className="eyebrow">{t('Admin · Source of truth')}</div>
             <h2 className="sync-title">{t('Tournament spreadsheet')}</h2>
-            <small className="dim">{t('One refresh updates the teams and players (“Tournament Teams”) and the results and match times (“Tournament Matchs”). Change the spreadsheet first, then refresh here.')}</small>
+            <small className="dim">{t('One refresh updates the teams and players (“Tournament Teams”), the results and match times (“Tournament Matchs”) and the map-by-map results and live matches (“المباريات”). Change the spreadsheet first, then refresh here.')}</small>
           </div>
         </div>
         <button className="btn btn-gold sync-btn" onClick={() => run(false)} disabled={busy} aria-busy={busy}>

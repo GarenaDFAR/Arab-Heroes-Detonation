@@ -33,7 +33,7 @@ try {
   const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
   const { seedFromStatic } = await import('../server/seed.js');
   const { publicState, HttpError } = await import('../server/tournament.js');
-  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, applyMatchTimes, fetchResultsValues, parseResults, applyResults } = await import('../server/sheets.js');
+  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, applyMatchTimes, fetchResultsValues, parseResults, applyResults, fetchTabById, parseMapsTab, applyMapResults } = await import('../server/sheets.js');
   const engine = await import('../shared/engine.js');
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
@@ -116,6 +116,26 @@ try {
     } else console.log('No matches tab, so results and times were left as they are.');
   } catch (e) {
     last.warnings.push(`Results and match times were not updated: ${e.message}`);
+  }
+  // The "المباريات" tab (map by map): the main source for results from the Round of 16 on, so it runs last and wins.
+  // Finished maps become the result once a team has won enough maps; a match being played is marked live.
+  try {
+    const mapValues = await fetchTabById(process.env.SHEET_MAPS_GID || '529115443');
+    if (mapValues) {
+      const parsedMaps = parseMapsTab(mapValues);
+      const tz = before.settings?.timezone || 'Asia/Riyadh';
+      const y = Number(new Intl.DateTimeFormat('en', { timeZone: tz, year: 'numeric' }).format(new Date()));
+      // "اليوم الأول" (day 1) is the play-in day, 19 December.
+      const r = applyMapResults(after.stages, after.teams, before.settings?.maps, parsedMaps.groups, engine, { tz, year: y, dayOne: { m: 12, d: 19 } });
+      after = { ...after, stages: r.stages };
+      last.resultsUpdated = (last.resultsUpdated || 0) + r.results;
+      last.matchTimesUpdated = (last.matchTimesUpdated || 0) + r.times;
+      last.liveUpdated = r.live;
+      last.warnings.push(...parsedMaps.warnings, ...r.warnings);
+      console.log(`المباريات tab: ${r.results} results changed, ${r.live} live changes, ${r.times} times set.`);
+    } else console.log('No المباريات tab, so map results were left as they are.');
+  } catch (e) {
+    last.warnings.push(`The المباريات tab was not read: ${e.message}`);
   }
   fs.writeFileSync(STATE, JSON.stringify(after));
   const changedTeams = new Set(teams.map((t) => t.id)).size !== new Set(before.teams.map((t) => t.id)).size

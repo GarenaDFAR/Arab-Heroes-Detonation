@@ -608,3 +608,109 @@ export function applyResults(stages, teams, rows, engine) {
   }
   return { stages: out, updated, warnings };
 }
+
+// ---------------------------------------------------------------- the "المباريات" tab (map by map)
+/** Read a tab by its id (e.g. the "المباريات" tab), or null when there is none. */
+export async function fetchTabById(id) {
+  if (process.env.SHEET_VALUES_FILE) return null;
+  return (await fetchTabs([(_title, sheetId) => String(sheetId) === String(id)]))[0];
+}
+
+const DAY_WORDS = { الأول: 1, الاول: 1, الثاني: 2, التاني: 2, الثالث: 3, التالت: 3, الرابع: 4, الخامس: 5, السادس: 6 };
+/**
+ * The "المباريات" tab: day headings ("الدور 16 – اليوم التاني"), then one row per map: "MVZ VS SAO", time, map number,
+ * defender, attacker, map name, "MVZ: 7", "SAO: 0", winner, status (مكتملة = finished, جارية = being played).
+ * Returns { groups: [{ a, b, time, day, maps: [{ def, atk, map, s1, s2, done, running }] }], warnings }.
+ * day is the tournament day from the heading (اليوم الأول = 1), or null.
+ */
+export function parseMapsTab(values) {
+  const rows = Array.isArray(values) ? values : [];
+  const clean = (v) => String(v ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+  const groups = new Map();
+  const warnings = [];
+  let day = null;
+  for (const r of rows) {
+    const c = (r || []).map(clean);
+    const line = c.filter(Boolean).join(' ');
+    if (!line) continue;
+    const dm = /اليوم\s+(\S+)/.exec(line);
+    const vsIdx = c.findIndex((x) => /\sVS\s/i.test(` ${x} `));
+    if (vsIdx < 0) { if (dm) day = DAY_WORDS[dm[1]] ?? Number(dm[1]) ?? null; continue; }
+    if (/الفريق\s*\d|team\s*\d/i.test(c[vsIdx])) continue; // the header row ("الفريق 1 vs الفريق 2")
+    const [a, b] = c[vsIdx].split(/\s+VS\s+/i).map((x) => x.trim());
+    const score = (cell) => { const m = /^(.+?):\s*(\d+)$/.exec(cell || ''); return m ? { team: m[1].trim(), n: Number(m[2]) } : null; };
+    const g = groups.get(`${a}|${b}|${day}`) || { a, b, day, time: '', maps: [] };
+    const time = parseClock(c[vsIdx + 1]);
+    if (time) g.time = time;
+    const status = c[vsIdx + 9] || '';
+    const map = { def: c[vsIdx + 3], atk: c[vsIdx + 4], map: c[vsIdx + 5], s1: score(c[vsIdx + 6]), s2: score(c[vsIdx + 7]), done: /مكتمل|finished|done/i.test(status), running: /جاري|live|playing/i.test(status) };
+    if (map.done && !(map.s1 && map.s2)) warnings.push(`المباريات: ${a} vs ${b} has a finished map without both scores (write them like “${a}: 7”).`);
+    g.maps.push(map);
+    groups.set(`${a}|${b}|${day}`, g);
+  }
+  return { groups: [...groups.values()], warnings };
+}
+
+/**
+ * Apply parseMapsTab groups to the first stage: finished maps become the match result (map, rounds, attacker) once a
+ * team has won enough maps for the match's best-of; a match being played is marked live. Times are set from the row
+ * time and the heading's day (day 1 = dayOne). Returns { stages, results, live, times, warnings }.
+ */
+export function applyMapResults(stages, teams, mapPool, groups, engine, { tz, year, dayOne }) {
+  const warnings = [];
+  const out = JSON.parse(JSON.stringify(stages));
+  const st = out[0];
+  if (!st || st.status === 'setup') return { stages: out, results: 0, live: 0, times: 0, warnings };
+  const k = (n) => normFull(cleanTeamName(String(n).replace(/\([^)]*\)/g, ' '))) || normFull(n);
+  const idOf = new Map();
+  for (const t of teams) { idOf.set(k(t.name), t.id); idOf.set(normFull(t.name), t.id); }
+  const mapId = (n) => (mapPool || []).find((m) => normFull(m.name) === normFull(n))?.id || null;
+  let results = 0, live = 0, times = 0;
+  for (let pass = 0; pass < 6; pass++) {
+    let progress = false;
+    for (const g of groups) {
+      if (g.applied) continue;
+      const ia = idOf.get(k(g.a)), ib = idOf.get(k(g.b));
+      if (ia == null || ib == null) { if (pass === 0) warnings.push(`المباريات: “${g.a} vs ${g.b}”: ${ia == null ? g.a : g.b} is not a team on the site.`); g.applied = true; continue; }
+      const m = st.matches.find((x) => x.slots.length === 2 && x.slots.map((s) => s.team).sort().join() === [ia, ib].sort().join());
+      if (!m) continue; // maybe after earlier results are in
+      g.applied = true; progress = true;
+      const slotOf = (name) => (m.slots[0].team === idOf.get(k(name)) ? 0 : 1);
+      // time
+      if (g.time && g.day != null) {
+        const [h, mi] = g.time.split(':').map(Number);
+        const iso = zonedIso(year, dayOne.m, dayOne.d + g.day - 1, h, mi, tz);
+        if (m.scheduledAt !== iso) { m.scheduledAt = iso; times++; }
+      }
+      // maps
+      const games = g.maps.filter((x) => x.done && x.s1 && x.s2).map((x) => {
+        const r = [0, 0];
+        for (const s of [x.s1, x.s2]) r[slotOf(s.team)] = s.n;
+        return { map: mapId(x.map), r, atk: x.atk ? slotOf(x.atk) : null };
+      });
+      const bo = engine.bestOfFor(st, m), toWin = Math.ceil(bo / 2);
+      const wins = [games.filter((x) => x.r[0] > x.r[1]).length, games.filter((x) => x.r[1] > x.r[0]).length];
+      if (games.length && Math.max(...wins) >= toWin) {
+        const { result, error } = engine.normaliseResult({ games }, bo);
+        if (error) { warnings.push(`المباريات: ${g.a} vs ${g.b}: ${error}.`); continue; }
+        const same = m.result && JSON.stringify(m.result) === JSON.stringify(result);
+        if (!same) {
+          if (m.result && m.result.winner !== result.winner) {
+            const later = engine.downstream(st, m.id).filter((d) => d.result);
+            for (const d of later) { d.result = null; d.live = false; }
+            if (later.length) warnings.push(`المباريات: the winner of ${g.a} vs ${g.b} changed, so ${later.length} later result(s) were cleared.`);
+          }
+          m.result = result; results++;
+        }
+        if (m.live) { m.live = false; live++; }
+      } else {
+        const playing = g.maps.some((x) => x.running) || (games.length > 0 && !m.result);
+        if (playing !== !!m.live && !m.result) { m.live = playing; live++; }
+      }
+      engine.resolveStage(st);
+    }
+    if (!progress) break;
+  }
+  for (const g of groups) if (!g.applied) warnings.push(`المباريات: “${g.a} vs ${g.b}” is not a match in the bracket (yet).`);
+  return { stages: out, results, live, times, warnings };
+}
