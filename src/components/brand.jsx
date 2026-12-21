@@ -216,7 +216,7 @@ export function Header() {
 
 export function Ticker({ settings }) {
   const { L } = useLang();
-  const items = ['Delta Force', L(settings, 'name'), L(settings, 'modeLabel') || 'Detonation Mode'];
+  const items = ['Garena Delta Force', L(settings, 'name'), L(settings, 'modeLabel') || 'Detonation Mode'];
   const row = Array.from({ length: 6 }, () => items).flat();
   return (
     <div className="ticker" aria-hidden="true">
@@ -243,7 +243,7 @@ export function Footer() {
             <img src={asset('brand/esports-sm.webp')} alt="Delta Force Esports" width={52} height={52} style={{ flex: 'none' }} />
             <div>
             <div style={{ color: 'var(--text-2)', fontWeight: 600 }}>{L(settings, 'name')} · {L(settings, 'subtitle')}</div>
-            <div style={{ marginTop: 4 }}>{t('Community tournament for Delta Force. Delta Force is a trademark of its respective owners.')}</div>
+            <div style={{ marginTop: 4 }}>{t('Community tournament for Garena Delta Force. Delta Force is a trademark of its respective owners.')}</div>
             </div>
           </div>
           <div className="footer-links">
