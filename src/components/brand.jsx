@@ -169,6 +169,8 @@ export function Header() {
       <header className="topbar" ref={headerRef}>
         <div className="wrap-wide topbar-in">
           <Link to="/" className="brand" aria-label={L(settings, 'name')}>
+            <img className="esports-mark" src={asset('brand/esports-sm.webp')} alt="Delta Force Esports" width={46} height={46} />
+            <span className="brand-sep" aria-hidden="true" />
             <Mark settings={settings} size={48} />
             <span className="brand-text">
               <span className="brand-name metal">{L(settings, 'name')}</span>
@@ -237,9 +239,12 @@ export function Footer() {
       <Ticker settings={settings} />
       <div className="footer">
         <div className="wrap footer-in">
-          <div>
+          <div className="row" style={{ '--gap': '14px', alignItems: 'center' }}>
+            <img src={asset('brand/esports-sm.webp')} alt="Delta Force Esports" width={52} height={52} style={{ flex: 'none' }} />
+            <div>
             <div style={{ color: 'var(--text-2)', fontWeight: 600 }}>{L(settings, 'name')} · {L(settings, 'subtitle')}</div>
             <div style={{ marginTop: 4 }}>{t('Community tournament for Delta Force. Delta Force is a trademark of its respective owners.')}</div>
+            </div>
           </div>
           <div className="footer-links">
             <SocialLinks settings={settings} />
