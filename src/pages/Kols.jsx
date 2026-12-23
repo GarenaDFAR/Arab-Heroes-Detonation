@@ -9,58 +9,39 @@ const HASHTAG = 'dfarabheroesdetonation';
 const nf = (lang) => new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { notation: 'compact', maximumFractionDigits: 1 });
 
 function cover(v) {
-  if (v.thumb) return v.thumb;
+  if (v.cover) return v.cover;                 // an image link from the sheet's "Cover" column
+  if (v.thumb) return v.thumb;                 // a cover saved by the Refresh job
   if (v.platform === 'youtube') return `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
   return null;
 }
-function player(v) {
-  if (v.platform === 'tiktok') return `https://www.tiktok.com/player/v1/${v.id}?autoplay=1&rel=0`;
-  if (v.platform === 'youtube') return `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0`;
-  return null;
-}
-
-// Covers not saved by the Refresh job are asked from TikTok's public oEmbed service by the visitor's browser. If that or
-// the image fails (TikTok can refuse both on other websites), the card shows TikTok's own embedded player, paused and
-// without controls, as the cover: TikTok's official way to show its videos elsewhere.
-const coverCache = new Map();
-function useCover(v) {
-  const [src, setSrc] = useState(() => cover(v) || coverCache.get(v.id) || null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (src || failed || v.platform !== 'tiktok') return undefined;
-    let live = true;
-    fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(v.url)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (!live) return;
-        if (j?.thumbnail_url) { coverCache.set(v.id, j.thumbnail_url); setSrc(j.thumbnail_url); } else setFailed(true);
-      })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [v, src, failed]);
-  return { src, failed, onError: () => { coverCache.delete(v.id); setSrc(null); setFailed(true); } };
-}
-const STILL = 'controls=0&autoplay=0&play_button=0&progress_bar=0&volume_control=0&fullscreen_button=0&timestamp=0&music_info=0&description=0&rel=0&closed_caption=0&native_context_menu=0&loop=0';
+// TikTok refuses its player and covers on other websites, so TikTok videos open on TikTok; YouTube plays here.
+const player = (v) => (v.platform === 'youtube' ? `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0` : null);
 
 function VideoCard({ v, onPlay, lang, t }) {
   const n = nf(lang);
-  const { src: img, failed, onError } = useCover(v);
+  const [broken, setBroken] = useState(false);
+  const img = !broken && cover(v);
+  const open = () => (player(v) ? onPlay(v) : window.open(v.url, '_blank', 'noopener'));
   return (
-    <button type="button" className={`kol-video ${v.platform}`} onClick={() => (player(v) ? onPlay(v) : window.open(v.url, '_blank', 'noopener'))} title={v.caption}>
+    <button type="button" className={`kol-video ${v.platform}`} onClick={open} title={v.caption}>
       <span className="kol-cover">
-        {img ? <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={onError} />
-          : failed && v.platform === 'tiktok' ? <iframe className="kol-still" src={`https://www.tiktok.com/player/v1/${v.id}?${STILL}`} title="" loading="lazy" tabIndex={-1} aria-hidden="true" />
-            : <span className="ph"><Video /></span>}
-        <span className="kol-play"><Play /></span>
+        {img ? <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : (
+          <span className="kol-poster">
+            <span className="kol-poster-name" dir="auto">{v.creator}</span>
+            <span className="kol-poster-text" dir="auto">{(v.caption || '').replace(/#\S+/g, '').trim() || '#' + HASHTAG}</span>
+          </span>
+        )}
+        <span className={`kol-play ${img ? '' : 'top'}`}><Play /></span>
         <span className="kol-platform">{v.platform === 'youtube' ? 'YouTube' : 'TikTok'}</span>
         {v.views != null && <span className="kol-views num"><Eye size={13} />{n.format(v.views)}</span>}
       </span>
       <span className="kol-meta">
-        <span className="kol-caption" dir="auto">{v.caption || t('Video')}</span>
+        {img && <span className="kol-caption" dir="auto">{v.caption || t('Video')}</span>}
         <span className="kol-stats num">
           {v.date && <span>{v.date}</span>}
           {v.likes != null && <span><Heart size={12} />{n.format(v.likes)}</span>}
           {v.comments != null && <span><MessageCircle size={12} />{n.format(v.comments)}</span>}
+          {v.platform === 'tiktok' && <span className="kol-open"><ExternalLink size={12} />{t('Open on TikTok')}</span>}
         </span>
       </span>
     </button>

@@ -743,7 +743,7 @@ export function parseContentTab(values) {
     if (!col) {
       const f = (re) => c.findIndex((x) => re.test(x));
       if (f(/^video\s*link$|^link$|^url$|رابط/i) > -1) {
-        col = { date: f(/^published$|^date$|التاريخ/i), creator: f(/^creator$|^kol$|صانع|الاسم/i), platform: f(/^platform$|المنصة/i), views: f(/^views$|المشاهدات/i), likes: f(/^likes$|الإعجابات/i), comments: f(/^comments$|التعليقات/i), link: f(/^video\s*link$|^link$|^url$|رابط/i), caption: f(/^caption$|الوصف/i) };
+        col = { date: f(/^published$|^date$|التاريخ/i), creator: f(/^creator$|^kol$|صانع|الاسم/i), platform: f(/^platform$|المنصة/i), views: f(/^views$|المشاهدات/i), likes: f(/^likes$|الإعجابات/i), comments: f(/^comments$|التعليقات/i), link: f(/^video\s*link$|^link$|^url$|رابط/i), caption: f(/^caption$|الوصف/i), cover: f(/^cover$|^thumbnail$|^image$|الغلاف|الصورة/i) };
       }
       continue;
     }
@@ -763,6 +763,7 @@ export function parseContentTab(values) {
       date: c[col.date] || null,
       views: num(c[col.views]), likes: num(c[col.likes]), comments: num(c[col.comments]),
       caption: c[col.caption] || '',
+      cover: col.cover > -1 && /^https?:\/\//i.test(c[col.cover] || '') ? c[col.cover] : null,
     });
   }
   if (!col && rows.length) warnings.push('Content: the header row (… | Video link | …) was not found, so no videos were read.');
