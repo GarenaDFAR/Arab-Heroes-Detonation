@@ -16,8 +16,10 @@ function cover(v) {
 }
 // A video plays on the page in its platform's own embed, loaded only when clicked (one at a time: TikTok refuses many
 // players at once). TikTok's standard embed is the one its own "Embed" button gives.
-const player = (v) => (v.platform === 'youtube' ? `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0`
-  : v.platform === 'tiktok' ? `https://www.tiktok.com/embed/v2/${v.id}?lang=ar` : null);
+// TikTok's "embed player" is just the video on black; the classic embed (with a white card) is the fallback.
+const player = (v, alt) => (v.platform === 'youtube' ? `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0`
+  : v.platform === 'tiktok' ? (alt ? `https://www.tiktok.com/embed/v2/${v.id}?lang=ar`
+    : `https://www.tiktok.com/player/v1/${v.id}?autoplay=1&music_info=1&description=1&rel=0&closed_caption=0`) : null);
 
 function VideoCard({ v, onPlay, lang, t }) {
   const n = nf(lang);
@@ -53,6 +55,8 @@ export default function KolsPage() {
   const { t, lang } = useLang();
   const [data, setData] = useState(undefined);
   const [playing, setPlaying] = useState(null);
+  const [alt, setAlt] = useState(false);
+  useEffect(() => { setAlt(false); }, [playing]);
   useEffect(() => {
     fetch(`kols.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => setData(null));
   }, []);
@@ -121,11 +125,16 @@ export default function KolsPage() {
       {playing && (
         <div className="kol-modal" role="dialog" aria-modal="true" onClick={() => setPlaying(null)}>
           <div className={`kol-player ${playing.platform}`} onClick={(e) => e.stopPropagation()}>
-            <iframe src={player(playing)} title={playing.caption || 'Video'} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
+            <iframe key={alt ? 'alt' : 'main'} src={player(playing, alt)} title={playing.caption || 'Video'} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
             <div className="kol-player-bar">
               <a href={playing.url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm"><ExternalLink />{playing.platform === 'youtube' ? t('Open on YouTube') : t('Open on TikTok')}</a>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPlaying(null)}><X />{t('Close')}</button>
             </div>
+            {playing.platform === 'tiktok' && (
+              <button type="button" className="kol-alt" onClick={() => setAlt((x) => !x)}>
+                {alt ? t('Back to the first player') : t('Video not loading? Try the other player')}
+              </button>
+            )}
           </div>
         </div>
       )}

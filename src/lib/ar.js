@@ -967,6 +967,8 @@ export const AR = {
   'Open on TikTok': 'افتح على تيك توك',
   'Open on YouTube': 'افتح على يوتيوب',
   'KOL videos in the “Tournament content” tab: {n} ({m} new).': 'فيديوهات صناع المحتوى في تبويب “Tournament content”: {n} (جديدة: {m}).',
+  'Video not loading? Try the other player': 'الفيديو لا يعمل؟ جرّب المشغّل الآخر',
+  'Back to the first player': 'العودة إلى المشغّل الأول',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.
