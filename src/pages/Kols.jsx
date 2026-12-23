@@ -14,8 +14,10 @@ function cover(v) {
   if (v.platform === 'youtube') return `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
   return null;
 }
-// TikTok refuses its player and covers on other websites, so TikTok videos open on TikTok; YouTube plays here.
-const player = (v) => (v.platform === 'youtube' ? `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0` : null);
+// A video plays on the page in its platform's own embed, loaded only when clicked (one at a time: TikTok refuses many
+// players at once). TikTok's standard embed is the one its own "Embed" button gives.
+const player = (v) => (v.platform === 'youtube' ? `https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0`
+  : v.platform === 'tiktok' ? `https://www.tiktok.com/embed/v2/${v.id}?lang=ar` : null);
 
 function VideoCard({ v, onPlay, lang, t }) {
   const n = nf(lang);
@@ -41,7 +43,6 @@ function VideoCard({ v, onPlay, lang, t }) {
           {v.date && <span>{v.date}</span>}
           {v.likes != null && <span><Heart size={12} />{n.format(v.likes)}</span>}
           {v.comments != null && <span><MessageCircle size={12} />{n.format(v.comments)}</span>}
-          {v.platform === 'tiktok' && <span className="kol-open"><ExternalLink size={12} />{t('Open on TikTok')}</span>}
         </span>
       </span>
     </button>
