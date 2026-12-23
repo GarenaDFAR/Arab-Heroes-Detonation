@@ -1,7 +1,7 @@
 {
-  "requestId": "rmy02711cwams",
-  "by": "dfmena4",
-  "at": "2026-12-23T11:38:29.974Z",
+  "requestId": "claude-kol-covers",
+  "by": "claude",
+  "at": "2026-12-23T17:34:10.276Z",
   "ok": true,
   "teamsInSheet": 22,
   "teamsUpdated": 0,
@@ -21,9 +21,12 @@
     "The same Game ID is used twice: “GF・JAX” (GFA) and “GF・JAX” (GFA).",
     "LND ( Withrawed ) is marked as withdrawn, so it was skipped.",
     "GFA: two players are called “GF・داقوق”. The second one is shown as “GF・داقوق (2)”.",
-    "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”."
+    "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”.",
+    "المباريات: the heading “الربع النهائي” has no day, so its match times were not changed. Add it, for example “الربع النهائي – اليوم الرابع” or “الربع النهائي – 12/22”."
   ],
   "resultsUpdated": 1,
   "matchTimesUpdated": 0,
-  "liveUpdated": 0
+  "liveUpdated": 0,
+  "kolVideos": 25,
+  "kolNew": 0
 }
