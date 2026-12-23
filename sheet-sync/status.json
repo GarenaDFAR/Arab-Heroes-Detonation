@@ -1,7 +1,7 @@
 {
-  "requestId": "rmxxskglq6mjh",
-  "by": "dfmena1",
-  "at": "2026-12-21T21:33:28.034Z",
+  "requestId": "rmy01v289vk22",
+  "by": "dfmena4",
+  "at": "2026-12-23T11:29:13.097Z",
   "ok": true,
   "teamsInSheet": 22,
   "teamsUpdated": 0,
@@ -21,9 +21,11 @@
     "The same Game ID is used twice: “GF・JAX” (GFA) and “GF・JAX” (GFA).",
     "LND ( Withrawed ) is marked as withdrawn, so it was skipped.",
     "GFA: two players are called “GF・داقوق”. The second one is shown as “GF・داقوق (2)”.",
-    "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”."
+    "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”.",
+    "المباريات: KOD vs SN has a finished map without both scores (write them like “KOD: 7”).",
+    "المباريات: SA vs ISTF has a finished map without both scores (write them like “SA: 7”)."
   ],
-  "resultsUpdated": 0,
-  "matchTimesUpdated": 0,
-  "liveUpdated": 0
+  "resultsUpdated": 3,
+  "matchTimesUpdated": 4,
+  "liveUpdated": 1
 }
