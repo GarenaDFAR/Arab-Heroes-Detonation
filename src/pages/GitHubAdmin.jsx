@@ -168,6 +168,7 @@ function RefreshPanel({ repo, token, user, onBusy, onDone }) {
             <Stat k={t('Last synchronization')} v={fmtStamp(last.at, lang)} />
           </div>
           <small className="hint">{t('{p} players removed from rosters, {t} teams removed from the site, {m} players moved to another team.', { p: last.playersRemoved || 0, t: last.teamsRemoved || 0, m: last.playersMoved || 0 })}</small>
+          {last.kolVideos != null && <small className="hint">{t('KOL videos in the “Tournament content” tab: {n} ({m} new).', { n: last.kolVideos, m: last.kolNew || 0 })}</small>}
           {last.resultsUpdated != null && <small className="hint">{t('Results changed: {n}.', { n: last.resultsUpdated })}</small>}
           {last.matchTimesUpdated != null && <small className="hint">{t('Match times changed: {n}.', { n: last.matchTimesUpdated })}</small>}
           {last.warnings?.length > 0 && (

@@ -33,7 +33,7 @@ try {
   const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
   const { seedFromStatic } = await import('../server/seed.js');
   const { publicState, HttpError } = await import('../server/tournament.js');
-  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, applyMatchTimes, fetchResultsValues, parseResults, applyResults, fetchTabById, parseMapsTab, applyMapResults } = await import('../server/sheets.js');
+  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, applyMatchTimes, fetchResultsValues, parseResults, applyResults, fetchTabById, parseMapsTab, applyMapResults, parseContentTab } = await import('../server/sheets.js');
   const engine = await import('../shared/engine.js');
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
@@ -138,6 +138,43 @@ try {
     last.warnings.push(`The المباريات tab was not read: ${e.message}`);
   }
   fs.writeFileSync(STATE, JSON.stringify(after));
+
+  // KOL videos from the "Tournament content" tab → static-site/kols.json, with TikTok covers saved beside it
+  // (TikTok's own cover links expire, so they are downloaded once). Never blocks the rest of the refresh.
+  try {
+    const contentValues = await fetchTabById(process.env.SHEET_CONTENT_GID || '1252789846');
+    if (contentValues) {
+      const { videos, warnings } = parseContentTab(contentValues);
+      const THUMBS = path.join(ROOT, 'static-site', 'kol-thumbs');
+      fs.mkdirSync(THUMBS, { recursive: true });
+      let newCovers = 0;
+      for (const v of videos) {
+        if (v.platform !== 'tiktok') continue;
+        const file = path.join(THUMBS, `${v.id}.jpg`);
+        if (fs.existsSync(file)) { v.thumb = `kol-thumbs/${v.id}.jpg`; continue; }
+        try {
+          const o = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(v.url)}`, { signal: AbortSignal.timeout(15000) });
+          const j = o.ok ? await o.json() : null;
+          if (j?.thumbnail_url) {
+            const img = await fetch(j.thumbnail_url, { signal: AbortSignal.timeout(15000) });
+            const buf = Buffer.from(await img.arrayBuffer());
+            if (img.ok && buf.length > 1000 && buf.length < 1_500_000) { fs.writeFileSync(file, buf); v.thumb = `kol-thumbs/${v.id}.jpg`; newCovers++; }
+          }
+          if (!v.caption && j?.title) v.caption = j.title;
+        } catch { /* no cover this time; the page shows a placeholder */ }
+      }
+      const KOLS = path.join(ROOT, 'static-site', 'kols.json');
+      const prev = fs.existsSync(KOLS) ? JSON.parse(fs.readFileSync(KOLS, 'utf8')) : { videos: [] };
+      const isNew = videos.filter((v) => !(prev.videos || []).some((p) => p.id === v.id)).length;
+      fs.writeFileSync(KOLS, JSON.stringify({ updatedAt: new Date().toISOString(), hashtag: 'dfarabheroesdetonation', videos }));
+      last.kolVideos = videos.length;
+      last.kolNew = isNew;
+      last.warnings.push(...warnings);
+      console.log(`KOL videos: ${videos.length} (${isNew} new, ${newCovers} new covers).`);
+    } else console.log('No Tournament content tab, so the KOL videos were left as they are.');
+  } catch (e) {
+    last.warnings.push(`The KOL videos were not updated: ${e.message}`);
+  }
   const changedTeams = new Set(teams.map((t) => t.id)).size !== new Set(before.teams.map((t) => t.id)).size
     || teams.some((t) => !old.has(t.id)) || before.teams.some((t) => !teams.some((x) => x.id === t.id));
   if (changedTeams) last.warnings.push('The list of teams changed. The bracket was not changed by this refresh: redo the team draw so the bracket matches the new teams.');

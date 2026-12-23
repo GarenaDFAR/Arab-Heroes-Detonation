@@ -5,7 +5,7 @@ import { useLang } from '../lib/i18n.jsx';
 import { useData } from '../lib/data.jsx';
 import { countryName } from '../../shared/countries.js';
 import {
-  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight,
+  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight, Video,
 } from '../icons.js';
 import { SocialLinks } from './social.jsx';
 
@@ -151,6 +151,7 @@ export function Header() {
     ...(SNAPSHOT ? [] : [{ to: '/players', label: t('Players'), icon: User }]),
     ...(SNAPSHOT ? [{ to: '/draw', label: t('Draw'), icon: Dices }]
       : drawLive ? [{ to: '/draw', label: t('Draw'), icon: Dices, live: stages.some((s) => s.draw?.status === 'running') }] : []),
+    ...(SNAPSHOT ? [{ to: '/kols', label: t('KOLs'), icon: Video }] : []),
     { to: '/rules', label: t('Rules'), icon: BookOpen },
   ];
   const a = settings.announcement;

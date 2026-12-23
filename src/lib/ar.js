@@ -954,6 +954,19 @@ export const AR = {
   'Tournament': 'البطولة',
   'One refresh updates the teams and players (“Tournament Teams”), the results and match times (“Tournament Matchs”) and the map-by-map results and live matches (“المباريات”). Change the spreadsheet first, then refresh here.': 'تحديث واحد يحدّث الفرق واللاعبين (“Tournament Teams”) والنتائج والمواعيد (“Tournament Matchs”) ونتائج الخرائط والمباريات الجارية (“المباريات”). عدّل الجدول أولاً ثم حدّث من هنا.',
   'Community tournament for Garena Delta Force. Delta Force is a trademark of its respective owners.': 'بطولة مجتمعية للعبة Garena Delta Force. ‏Delta Force علامة تجارية مملوكة لأصحابها.',
+  'KOLs': 'صناع المحتوى',
+  'Content creators': 'صناع المحتوى',
+  'Videos made by content creators about the Arab Heroes Detonation tournament.': 'فيديوهات صناع المحتوى عن بطولة أبطال العرب – وضع التفجير.',
+  'No videos yet': 'لا توجد فيديوهات بعد',
+  'Videos appear here as content creators post about the tournament.': 'تظهر الفيديوهات هنا عندما ينشر صناع المحتوى عن البطولة.',
+  'Total views': 'إجمالي المشاهدات',
+  'Videos': 'الفيديوهات',
+  'Creators': 'صناع المحتوى',
+  '{n} videos': '{n} فيديو',
+  'Video': 'فيديو',
+  'Open on TikTok': 'افتح على تيك توك',
+  'Open on YouTube': 'افتح على يوتيوب',
+  'KOL videos in the “Tournament content” tab: {n} ({m} new).': 'فيديوهات صناع المحتوى في تبويب “Tournament content”: {n} (جديدة: {m}).',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

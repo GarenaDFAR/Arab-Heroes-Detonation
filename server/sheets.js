@@ -723,3 +723,48 @@ export function applyMapResults(stages, teams, mapPool, groups, engine, { tz, ye
   for (const g of groups) if (!g.applied) warnings.push(`المباريات: “${g.a} vs ${g.b}” is not a match in the bracket (yet).`);
   return { stages: out, results, live, times, warnings };
 }
+
+// ---------------------------------------------------------------- the "Tournament content" tab (KOL videos)
+/**
+ * One row per video: Published | Creator | Platform | Views | Likes | Comments | … | Video link | Caption (columns found
+ * by their header). Returns { videos: [{ id, platform, url, handle, creator, date, views, likes, comments, caption }],
+ * warnings }. The "Total" row and rows without a link are skipped.
+ */
+export function parseContentTab(values) {
+  const rows = Array.isArray(values) ? values : [];
+  const warnings = [];
+  const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+  const num = (v) => { const n = Number(String(v ?? '').replace(/[,\s]/g, '')); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
+  let col = null;
+  const videos = [];
+  const seen = new Set();
+  for (const r of rows) {
+    const c = (r || []).map(clean);
+    if (!col) {
+      const f = (re) => c.findIndex((x) => re.test(x));
+      if (f(/^video\s*link$|^link$|^url$|رابط/i) > -1) {
+        col = { date: f(/^published$|^date$|التاريخ/i), creator: f(/^creator$|^kol$|صانع|الاسم/i), platform: f(/^platform$|المنصة/i), views: f(/^views$|المشاهدات/i), likes: f(/^likes$|الإعجابات/i), comments: f(/^comments$|التعليقات/i), link: f(/^video\s*link$|^link$|^url$|رابط/i), caption: f(/^caption$|الوصف/i) };
+      }
+      continue;
+    }
+    const url = c[col.link] || '';
+    if (!/^https?:\/\//i.test(url)) continue;
+    const tt = /tiktok\.com\/@([^/?#]+)\/(?:video|photo)\/(\d+)/i.exec(url);
+    const yt = /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/i.exec(url);
+    const platform = tt ? 'tiktok' : yt ? 'youtube' : 'other';
+    const id = tt ? tt[2] : yt ? yt[1] : url;
+    if (seen.has(id)) { warnings.push(`Content: the video ${url} is listed twice.`); continue; }
+    seen.add(id);
+    if (platform === 'other') warnings.push(`Content: ${url} is not a TikTok or YouTube video link; it is shown as a plain link.`);
+    videos.push({
+      id, platform, url,
+      handle: tt ? tt[1] : null,
+      creator: c[col.creator] || (tt ? `@${tt[1]}` : ''),
+      date: c[col.date] || null,
+      views: num(c[col.views]), likes: num(c[col.likes]), comments: num(c[col.comments]),
+      caption: c[col.caption] || '',
+    });
+  }
+  if (!col && rows.length) warnings.push('Content: the header row (… | Video link | …) was not found, so no videos were read.');
+  return { videos, warnings };
+}
