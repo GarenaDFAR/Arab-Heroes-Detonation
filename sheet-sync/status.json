@@ -1,7 +1,7 @@
 {
-  "requestId": "rmy01v289vk22",
+  "requestId": "rmy022kkuczhk",
   "by": "dfmena4",
-  "at": "2026-12-23T11:29:13.097Z",
+  "at": "2026-12-23T11:35:19.738Z",
   "ok": true,
   "teamsInSheet": 22,
   "teamsUpdated": 0,
@@ -22,10 +22,9 @@
     "LND ( Withrawed ) is marked as withdrawn, so it was skipped.",
     "GFA: two players are called “GF・داقوق”. The second one is shown as “GF・داقوق (2)”.",
     "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”.",
-    "المباريات: KOD vs SN has a finished map without both scores (write them like “KOD: 7”).",
     "المباريات: SA vs ISTF has a finished map without both scores (write them like “SA: 7”)."
   ],
-  "resultsUpdated": 3,
-  "matchTimesUpdated": 4,
+  "resultsUpdated": 1,
+  "matchTimesUpdated": 0,
   "liveUpdated": 1
 }
