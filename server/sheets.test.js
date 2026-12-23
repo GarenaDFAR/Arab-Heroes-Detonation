@@ -163,3 +163,18 @@ console.log('sheets.test.js: results checks passed');
   assert.equal(again.results + again.live + again.times, 0);
 }
 console.log('sheets.test.js: المباريات checks passed');
+
+// ---------------------------------------------------------------- المباريات: headings without a day, first-map time
+{
+  const { parseMapsTab } = await import('./sheets.js');
+  const row = (vs, time, n) => ['', '', vs, time, n, 'A', 'B', 'TRANSIT', 'X: 7', 'Y: 0', 'X', 'مكتملة'];
+  const p = parseMapsTab([['', 'الدور 16 – اليوم الثالث'], row('A VS B', '21:00', 'المباراة الأولى'), row('A VS B', '23:00', 'المباراة الثانية'),
+    ['', '', '', '', 'المباراة الثالثة'], row('C VS D', '22:00', 'المباراة الأولى'),
+    ['', 'الربع النهائي'], row('E VS F', '21:00', 'المباراة الأولى'), ['', 'نصف النهائي – 12/23'], row('G VS H', '20:00', 'المباراة الأولى')]);
+  const g = Object.fromEntries(p.groups.map((x) => [x.a, x]));
+  assert.equal(g.A.time, '21:00', 'a match starts at its first map');
+  assert.equal(g.C.day, 3, 'an empty "المباراة الثالثة" row is not a heading');
+  assert.equal(g.E.day, null, 'a heading without a day does not keep the previous day');
+  assert.deepEqual(g.G.date, { m: 12, d: 23 }, 'a heading can carry a date');
+}
+console.log('sheets.test.js: heading checks passed');

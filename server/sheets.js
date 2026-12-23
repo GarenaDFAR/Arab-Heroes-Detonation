@@ -628,25 +628,30 @@ export function parseMapsTab(values) {
   const clean = (v) => String(v ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
   const groups = new Map();
   const warnings = [];
-  let day = null;
+  let day = null, date = null, heading = '';
   for (const r of rows) {
     const c = (r || []).map(clean);
     const line = c.filter(Boolean).join(' ');
     if (!line) continue;
     const dm = /اليوم\s+(\S+)/.exec(line);
     const vsIdx = c.findIndex((x) => /\sVS\s/i.test(` ${x} `));
-    if (vsIdx < 0) { if (dm) day = DAY_WORDS[dm[1]] ?? Number(dm[1]) ?? null; continue; }
+    if (vsIdx < 0) {
+      // A heading starts a new section: its day ("اليوم الرابع") or date ("12/22", "Dec 22"); none → no time from this tab.
+      const isHeading = c.filter(Boolean).length === 1 && /الدور|ربع|نصف|النهائي|نهائي|التمهيدي|اليوم|round|quarter|semi|final|day/i.test(line) && !/^المباراة\s/.test(line);
+      if (isHeading) { day = dm ? (DAY_WORDS[dm[1]] ?? (Number(dm[1]) || null)) : null; date = parseDay(line); heading = line; }
+      continue;
+    }
     if (/الفريق\s*\d|team\s*\d/i.test(c[vsIdx])) continue; // the header row ("الفريق 1 vs الفريق 2")
     const [a, b] = c[vsIdx].split(/\s+VS\s+/i).map((x) => x.trim());
     const score = (cell) => { const m = /^(.+?):\s*(\d+)$/.exec(cell || ''); return m ? { team: m[1].trim(), n: Number(m[2]) } : null; };
-    const g = groups.get(`${a}|${b}|${day}`) || { a, b, day, time: '', maps: [] };
+    const g = groups.get(`${a}|${b}|${day}|${heading}`) || { a, b, day, date, heading, time: '', maps: [] };
     const time = parseClock(c[vsIdx + 1]);
-    if (time) g.time = time;
+    if (time && !g.time) g.time = time; // the match starts at its first map's time
     const status = c[vsIdx + 9] || '';
     const map = { def: c[vsIdx + 3], atk: c[vsIdx + 4], map: c[vsIdx + 5], s1: score(c[vsIdx + 6]), s2: score(c[vsIdx + 7]), done: /مكتمل|finished|done/i.test(status), running: /جاري|live|playing/i.test(status) };
     if (map.done && !(map.s1 && map.s2)) warnings.push(`المباريات: ${a} vs ${b} has a finished map without both scores (write them like “${a}: 7”).`);
     g.maps.push(map);
-    groups.set(`${a}|${b}|${day}`, g);
+    groups.set(`${a}|${b}|${day}|${heading}`, g);
   }
   return { groups: [...groups.values()], warnings };
 }
@@ -666,6 +671,7 @@ export function applyMapResults(stages, teams, mapPool, groups, engine, { tz, ye
   for (const t of teams) { idOf.set(k(t.name), t.id); idOf.set(normFull(t.name), t.id); }
   const mapId = (n) => (mapPool || []).find((m) => normFull(m.name) === normFull(n))?.id || null;
   let results = 0, live = 0, times = 0;
+  const noDay = new Set();
   for (let pass = 0; pass < 6; pass++) {
     let progress = false;
     for (const g of groups) {
@@ -677,10 +683,13 @@ export function applyMapResults(stages, teams, mapPool, groups, engine, { tz, ye
       g.applied = true; progress = true;
       const slotOf = (name) => (m.slots[0].team === idOf.get(k(name)) ? 0 : 1);
       // time
-      if (g.time && g.day != null) {
+      if (g.time && (g.date || g.day != null)) {
         const [h, mi] = g.time.split(':').map(Number);
-        const iso = zonedIso(year, dayOne.m, dayOne.d + g.day - 1, h, mi, tz);
+        const iso = g.date ? zonedIso(year, g.date.m, g.date.d, h, mi, tz) : zonedIso(year, dayOne.m, dayOne.d + g.day - 1, h, mi, tz);
         if (m.scheduledAt !== iso) { m.scheduledAt = iso; times++; }
+      } else if (g.time && !noDay.has(g.heading)) {
+        noDay.add(g.heading);
+        warnings.push(`المباريات: the heading “${g.heading}” has no day, so its match times were not changed. Add it, for example “${g.heading} – اليوم الرابع” or “${g.heading} – 12/22”.`);
       }
       // maps
       const games = g.maps.filter((x) => x.done && x.s1 && x.s2).map((x) => {
