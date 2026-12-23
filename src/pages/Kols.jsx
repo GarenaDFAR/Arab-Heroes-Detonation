@@ -19,9 +19,25 @@ function player(v) {
   return null;
 }
 
+// Covers not saved by the Refresh job are asked from TikTok's public oEmbed service by the visitor's browser.
+const coverCache = new Map();
+function useCover(v) {
+  const [src, setSrc] = useState(() => cover(v) || coverCache.get(v.id) || null);
+  useEffect(() => {
+    if (src || v.platform !== 'tiktok') return undefined;
+    let live = true;
+    fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(v.url)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j?.thumbnail_url) { coverCache.set(v.id, j.thumbnail_url); if (live) setSrc(j.thumbnail_url); } })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [v, src]);
+  return src;
+}
+
 function VideoCard({ v, onPlay, lang, t }) {
   const n = nf(lang);
-  const img = cover(v);
+  const img = useCover(v);
   return (
     <button type="button" className={`kol-video ${v.platform}`} onClick={() => (player(v) ? onPlay(v) : window.open(v.url, '_blank', 'noopener'))} title={v.caption}>
       <span className="kol-cover">

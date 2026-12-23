@@ -148,20 +148,24 @@ try {
       const THUMBS = path.join(ROOT, 'static-site', 'kol-thumbs');
       fs.mkdirSync(THUMBS, { recursive: true });
       let newCovers = 0;
+      const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: '*/*' };
+      const coverErrors = [];
       for (const v of videos) {
         if (v.platform !== 'tiktok') continue;
         const file = path.join(THUMBS, `${v.id}.jpg`);
         if (fs.existsSync(file)) { v.thumb = `kol-thumbs/${v.id}.jpg`; continue; }
         try {
-          const o = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(v.url)}`, { signal: AbortSignal.timeout(15000) });
+          const o = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(v.url)}`, { headers: UA, signal: AbortSignal.timeout(15000) });
+          if (!o.ok) coverErrors.push(`oembed ${o.status}`);
           const j = o.ok ? await o.json() : null;
           if (j?.thumbnail_url) {
-            const img = await fetch(j.thumbnail_url, { signal: AbortSignal.timeout(15000) });
+            const img = await fetch(j.thumbnail_url, { headers: { ...UA, Referer: 'https://www.tiktok.com/' }, signal: AbortSignal.timeout(15000) });
             const buf = Buffer.from(await img.arrayBuffer());
+            if (!img.ok) coverErrors.push(`image ${img.status}`);
             if (img.ok && buf.length > 1000 && buf.length < 1_500_000) { fs.writeFileSync(file, buf); v.thumb = `kol-thumbs/${v.id}.jpg`; newCovers++; }
           }
           if (!v.caption && j?.title) v.caption = j.title;
-        } catch { /* no cover this time; the page shows a placeholder */ }
+        } catch (e) { coverErrors.push(e?.name || 'error'); /* no cover this time; the page loads it in the browser */ }
       }
       const KOLS = path.join(ROOT, 'static-site', 'kols.json');
       const prev = fs.existsSync(KOLS) ? JSON.parse(fs.readFileSync(KOLS, 'utf8')) : { videos: [] };
@@ -170,7 +174,7 @@ try {
       last.kolVideos = videos.length;
       last.kolNew = isNew;
       last.warnings.push(...warnings);
-      console.log(`KOL videos: ${videos.length} (${isNew} new, ${newCovers} new covers).`);
+      console.log(`KOL videos: ${videos.length} (${isNew} new, ${newCovers} new covers).${coverErrors.length ? ` Cover problems: ${[...new Set(coverErrors)].join(', ')} (${coverErrors.length}).` : ''}`);
     } else console.log('No Tournament content tab, so the KOL videos were left as they are.');
   } catch (e) {
     last.warnings.push(`The KOL videos were not updated: ${e.message}`);
