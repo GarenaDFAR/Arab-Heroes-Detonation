@@ -1,7 +1,7 @@
 {
-  "requestId": "claude-kol-covers",
+  "requestId": "claude-kol-covers-2",
   "by": "claude",
-  "at": "2026-12-23T17:34:10.276Z",
+  "at": "2026-12-23T17:35:35.996Z",
   "ok": true,
   "teamsInSheet": 22,
   "teamsUpdated": 0,
@@ -24,7 +24,7 @@
     "GFA: two players are called “GF・JAX”. The second one is shown as “GF・JAX (2)”.",
     "المباريات: the heading “الربع النهائي” has no day, so its match times were not changed. Add it, for example “الربع النهائي – اليوم الرابع” or “الربع النهائي – 12/22”."
   ],
-  "resultsUpdated": 1,
+  "resultsUpdated": 0,
   "matchTimesUpdated": 0,
   "liveUpdated": 0,
   "kolVideos": 25,
