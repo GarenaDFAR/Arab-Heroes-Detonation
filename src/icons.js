@@ -7,5 +7,5 @@ export {
   Info, Shuffle, ArrowUp, ArrowDown, Flag, Target, Wrench, Medal, LayoutDashboard, Tv, MonitorPlay, ListOrdered,
   SlidersHorizontal, Logs, Link as LinkIcon, Undo2, Cross, Radar, Sparkles, Dices, Cast, Expand, Hash, Award,
   ArrowRight, ArrowLeft, Save, CalendarClock, Layers, Gamepad2, MessageCircle, BookOpen, Ban, Star, Zap, House, CheckCheck, Ticket,
-  ClipboardList, Gavel, LayoutList, RefreshCw, FileSpreadsheet, Heart, Video, Vote, Columns3, Table, Image as ImageIcon, ImagePlus, Bomb, CircleCheck, Ellipsis, Workflow,
+  ClipboardList, Gavel, LayoutList, RefreshCw, FileSpreadsheet, Heart, Video, Columns3, Table, Image as ImageIcon, ImagePlus, Bomb, CircleCheck, Ellipsis, Workflow,
 } from 'lucide-react';
