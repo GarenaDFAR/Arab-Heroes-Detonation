@@ -46,6 +46,7 @@ const StaffApp = SNAPSHOT ? null : lazy(() => import('./staff/StaffApp.jsx'));
 const GitHubAdmin = SNAPSHOT ? lazy(() => import('./pages/GitHubAdmin.jsx')) : null;
 const AdminPage = () => <Suspense fallback={<Loading />}><GitHubAdmin /></Suspense>;
 const Kols = lazy(() => import('./pages/Kols.jsx'));
+const Spot = lazy(() => import('./pages/Spotlight.jsx')); const SpotPage = () => <Suspense fallback={<Loading />}><Spot /></Suspense>;
 const KolsPage = () => <Suspense fallback={<Loading />}><Kols /></Suspense>;
 
 const ROUTES = [
@@ -60,7 +61,7 @@ const ROUTES = [
   ['/rules', Rules],
   ['/register', Register],
   ['/draw', SNAPSHOT ? SharedDraw : DrawPage],
-  ...(SNAPSHOT ? [['/admin', AdminPage], ['/kols', KolsPage]] : []),
+  ...(SNAPSHOT ? [['/admin', AdminPage], ['/kols', KolsPage], ['/spotlight', SpotPage]] : []),
 ].filter(([p]) => !(SNAPSHOT && p === '/register'));
 
 function NotFound() {

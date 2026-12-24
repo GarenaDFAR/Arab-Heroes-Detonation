@@ -1,0 +1,7 @@
+{
+  "note": "Spotlight page banners, in order. match: a match id from state.json (W5-1 = final, 3P = third place) to show its time, countdown, live score and result under the banner. Without match, the banner shows in the gallery.",
+  "banners": [
+    { "id": "final", "image": "spotlight/final.webp", "match": "W5-1", "title": "النهائي الكبير", "titleEn": "Grand final" },
+    { "id": "third", "image": "spotlight/third.webp", "match": "3P", "title": "المركز الثالث", "titleEn": "Third place" }
+  ]
+}

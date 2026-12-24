@@ -5,10 +5,11 @@ import { Link } from '../lib/router.jsx';
 import { TeamLogo, logoOf, TICKET_IMG, HERO_IMG, HERO_SRCSET, PRIZE_ART } from '../components/brand.jsx';
 import { MatchRow } from '../components/matches.jsx';
 import { Empty } from '../components/ui.jsx';
-import { stageWinner, estimateStage } from '../../shared/engine.js';
+import { stageWinner, estimateStage, bestOfFor } from '../../shared/engine.js';
+import { SNAPSHOT } from '../lib/env.js';
 import { DEFAULT_PRIZES } from '../../shared/prizes.js';
 import { fmtDate } from '../lib/time.js';
-import { ArrowRight, Network, CalendarDays, Trophy, Crown, Dices, MapIcon, Tv } from '../icons.js';
+import { ArrowRight, Network, CalendarDays, Trophy, Crown, Dices, MapIcon, Tv, Star } from '../icons.js';
 
 export function stageSummary(st, t) {
   const c = st.config || {};
@@ -18,7 +19,7 @@ export function stageSummary(st, t) {
   return t('Single elimination · Bo{bo} · final Bo{f}', { bo: c.bestOf, f: c.finalBestOf });
 }
 
-function Countdown({ to }) {
+export function Countdown({ to }) {
   const { t } = useLang();
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
@@ -86,15 +87,15 @@ export default function Home() {
             {drawing ? <Link to="/draw" className="btn btn-red btn-lg"><Dices />{t('Watch the live draw')}</Link>
               : s.registrationOpen ? <Link to="/register" className="btn btn-gold btn-lg">{t('Register your team')}<ArrowRight style={arrow} /></Link>
                 : <Link to="/bracket" className="btn btn-gold btn-lg"><Network />{t('View bracket')}</Link>}
+            {SNAPSHOT && <Link to="/spotlight" className="btn btn-dark btn-lg"><Star />{t('Spotlight')}</Link>}
             <Link to="/schedule" className="btn btn-dark btn-lg"><CalendarDays />{t('Schedule')}</Link>
             {s.streamUrl && <a href={s.streamUrl} target="_blank" rel="noreferrer" className="btn btn-dark btn-lg"><Tv />{t('Live stream')}</a>}
           </div>
           <div className="hero-status">
-            {live.length > 0 ? <><span className="live-dot" />{t('{n} matches live now', { n: live.length })}{liveStage ? ` · ${liveStage.name}` : ''}</>
+            {live.length > 0 ? <><span className="live-dot" />{t('{n} matches live now', { n: live.length })}</>
               : drawing ? <><span className="live-dot" />{t('The team draw is live')}</>
                 : s.registrationOpen ? <>{t('Registration open')} · <b className="gold num">{state.counts.approved}/{s.maxTeams}</b> {t('teams')}</>
-                  : liveStage ? <>{liveStage.name} · {t('{d} of {n} matches played', { d: liveStage.progress.done, n: liveStage.progress.total })}</>
-                    : null}
+                  : null}
           </div>
           {startsLater && <div style={{ marginTop: 18 }}><div className="eyebrow" style={{ marginBottom: 10 }}>{t('Starts in')}</div><Countdown to={s.startDate} /></div>}
           </div>
@@ -151,7 +152,6 @@ export default function Home() {
               <Link to={`/bracket/${st.id}`} className="now-strip">
                 <span className="k">{st.complete ? t('Tournament') : t('Now')}</span>
                 <span className="v row" style={{ '--gap': '10px' }}>{label}{live && <span className="chip chip-live">{t('Live')}</span>}</span>
-                <span className="meta">{st.name} · {t('{d} of {n} matches played', { d: st.progress.done, n: st.progress.total })}</span>
                 <div className="progress bar"><i style={{ width: `${pct}%` }} /></div>
               </Link>
             </section>
@@ -173,7 +173,20 @@ export default function Home() {
           <div className="section-head"><h2 className="section-title">{t('Detonation format')}</h2><Link to="/rules" className="btn btn-quiet btn-sm">{t('Rules')}<ArrowRight style={arrow} /></Link></div>
           <div className="info-grid">
             <div className="info-tile"><div className="k">{t('Mode')}</div><div className="v">{L(s, 'modeLabel')}</div></div>
-            <div className="info-tile"><div className="k">{t('To win a map')}</div><div className="v">{t('First to {n} rounds', { n: s.roundsToWin })}</div></div>
+            {(() => {
+              // which rounds are best of 3 and which best of 5 (from the bracket's own settings)
+              const st0 = stages[0];
+              if (!st0) return <div className="info-tile"><div className="k">{t('To win a map')}</div><div className="v">{t('First to {n} rounds', { n: s.roundsToWin })}</div></div>;
+              const seen = new Map();
+              for (const m of [...st0.matches].sort((x, y) => x.round - y.round || (x.bracket === '3P') - (y.bracket === '3P'))) {
+                const key = `${m.bracket}${m.round}`; const bo = bestOfFor(st0, m);
+                if (!seen.has(bo)) seen.set(bo, new Map());
+                seen.get(bo).set(key, roundName(st0, m.bracket, m.round, t).split(' · ')[lang === 'ar' ? 0 : 1] || roundName(st0, m.bracket, m.round, t));
+              }
+              return [...seen.entries()].sort((x, y) => x[0] - y[0]).map(([bo, names]) => (
+                <div key={bo} className="info-tile"><div className="k">{t('Best of {n}', { n: bo })}</div><div className="v">Bo{bo}</div><div className="bo-rounds">{[...names.values()].join(' · ')}</div></div>
+              ));
+            })()}
             <div className="info-tile"><div className="k">{t('Teams')}</div><div className="v num">{state.counts.approved} / {s.maxTeams}</div></div>
             {s.startDate && <div className="info-tile"><div className="k">{t('Dates')}</div><div className="v" style={{ fontSize: 18 }}>{fmtDate(s.startDate, lang)}{s.endDate ? ` – ${fmtDate(s.endDate, lang)}` : ''}</div></div>}
           </div>

@@ -5,7 +5,7 @@ import { useLang } from '../lib/i18n.jsx';
 import { useData } from '../lib/data.jsx';
 import { countryName } from '../../shared/countries.js';
 import {
-  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight, Video,
+  Crosshair, Cross, Wrench, Radar, Menu, X, Megaphone, House, Network, CalendarDays, Users, User, BookOpen, Dices, ArrowRight, Video, Star,
 } from '../icons.js';
 import { SocialLinks } from './social.jsx';
 
@@ -145,6 +145,7 @@ export function Header() {
   const drawLive = !SNAPSHOT && stages.some((s) => s.draw && s.status === 'setup');
   const nav = [
     { to: '/', label: t('Overview'), icon: House },
+    ...(SNAPSHOT ? [{ to: '/spotlight', label: t('Spotlight'), icon: Star }] : []),
     { to: '/bracket', label: t('Bracket'), icon: Network, live: liveCount > 0 },
     { to: '/schedule', label: t('Schedule'), icon: CalendarDays },
     { to: '/teams', label: t('Teams'), icon: Users },
