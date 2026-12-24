@@ -70,7 +70,7 @@ function stats(st, settings) {
     const ids = m.slots.map((x) => x.team);
     if (m.result.score && Math.min(...m.result.score) === 0 && Math.max(...m.result.score) >= 2) sweeps++;
     for (const g of m.result.games || []) {
-      if (!g?.r) continue;
+      if (!g?.r || !g.map) continue; // a map not played (a team withdrew) has no map name
       games++; roundsTotal += g.r[0] + g.r[1];
       if (g.map) maps.set(g.map, (maps.get(g.map) || 0) + 1);
       const w = g.r[0] > g.r[1] ? 0 : 1;
@@ -82,8 +82,10 @@ function stats(st, settings) {
     }
   }
   const top = (mp) => [...mp.entries()].sort((x, y) => y[1] - x[1])[0];
+  // every team sharing the top value (ties)
+  const tops = (mp) => { const best = Math.max(0, ...mp.values()); return best ? { ids: [...mp.keys()].filter((k) => mp.get(k) === best), n: best } : null; };
   const topMap = top(maps);
-  return { matches: played.length, games, rounds: roundsTotal, flawless, sweeps, closest, topMap: topMap && { name: mapName(settings, topMap[0]), n: topMap[1] }, topWins: top(mapWins), topRounds: top(rounds) };
+  return { matches: played.length, games, rounds: roundsTotal, flawless, sweeps, closest, topMap: topMap && { name: mapName(settings, topMap[0]), n: topMap[1] }, topWins: tops(mapWins), topRounds: tops(rounds) };
 }
 
 export default function Spotlight() {
@@ -119,8 +121,8 @@ export default function Spotlight() {
     { icon: Target, k: t('Rounds played'), v: S.rounds },
     { icon: Flag, k: t('Teams'), v: state.counts.approved },
     S.topMap && { icon: MapIcon, k: t('Most played map'), v: S.topMap.name, sub: t('{n} times', { n: S.topMap.n }) },
-    S.topWins && { icon: Trophy, k: t('Most maps won'), v: name(S.topWins[0]), sub: t('{n} maps', { n: S.topWins[1] }), team: S.topWins[0] },
-    S.topRounds && { icon: Zap, k: t('Most rounds won'), v: name(S.topRounds[0]), sub: t('{n} rounds', { n: S.topRounds[1] }), team: S.topRounds[0] },
+    S.topWins && { icon: Trophy, k: t('Most maps won'), v: S.topWins.ids.map(name).join(' · '), sub: t('{n} maps', { n: S.topWins.n }), teams: S.topWins.ids },
+    S.topRounds && { icon: Zap, k: t('Most rounds won'), v: S.topRounds.ids.map(name).join(' · '), sub: t('{n} rounds', { n: S.topRounds.n }), teams: S.topRounds.ids },
     { icon: Crown, k: t('Clean sweeps'), v: S.sweeps, sub: t('series won without dropping a map') },
     { icon: Target, k: t('Flawless maps'), v: S.flawless, sub: t('maps won 7–0') },
     S.closest && (() => { const g = S.closest.g; const w = g.r[0] > g.r[1] ? 0 : 1; return { icon: Swords, k: t('Longest map'), v: <span dir="ltr">{g.r[w]} - {g.r[1 - w]}</span>, sub: `${name(S.closest.ids[w])} ${t('vs')} ${name(S.closest.ids[1 - w])} · ${mapName(s, g.map)}` }; })(),
@@ -178,11 +180,12 @@ export default function Spotlight() {
       {tiles?.length > 0 && (
         <section className="section">
           <div className="section-head"><h2 className="section-title">{t('Tournament stats')}</h2></div>
+          <p className="muted" style={{ margin: '-6px 0 14px', fontSize: 13.5 }}>{t('Maps and rounds are counted from the Round of 16, the first round with map scores in the sheet.')}</p>
           <div className="spot-stats">
             {tiles.map((x, i) => (
               <div key={i} className="spot-stat">
                 <span className="k"><x.icon size={14} />{x.k}</span>
-                <span className="v num">{x.team && <TeamLogo team={teamById.get(x.team)} size={26} />}{x.v}</span>
+                <span className="v num">{x.teams?.map((id) => <TeamLogo key={id} team={teamById.get(id)} size={26} />)}{x.v}</span>
                 {x.sub && <span className="sub">{x.sub}</span>}
               </div>
             ))}

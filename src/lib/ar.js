@@ -995,6 +995,7 @@ export const AR = {
   'Gallery': 'المعرض',
   'Download': 'تحميل',
   'Best of {n}': 'أفضل من {n}',
+  'Maps and rounds are counted from the Round of 16, the first round with map scores in the sheet.': 'الخرائط والجولات محسوبة من دور الـ16، أول دور سُجّلت نتائج خرائطه في الجدول.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.
