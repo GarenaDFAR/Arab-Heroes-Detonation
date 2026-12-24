@@ -786,8 +786,10 @@ export async function fetchVotesValues(id = process.env.SHEET_VOTES_GID || '5092
   ], { render: 'UNFORMATTED_VALUE' });
   const all = [...(vote || []), ...(responses || [])].flat().map((x) => String(x ?? ''));
   const formUrl = all.find((x) => /^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)\S+$/i.test(x.trim()))?.trim() || '';
+  // the voting script's web-app address (votes cast on the site itself)
+  const apiUrl = all.find((x) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(x.trim()))?.trim() || '';
   const hasHeader = (v) => Array.isArray(v?.[0]) && v[0].some((h) => /timestamp|الطابع الزمني/i.test(String(h ?? '')));
-  return { formUrl, values: hasHeader(vote) ? vote : hasHeader(responses) ? responses : null };
+  return { formUrl, apiUrl, values: hasHeader(vote) ? vote : hasHeader(responses) ? responses : null };
 }
 
 /**

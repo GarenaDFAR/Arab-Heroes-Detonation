@@ -979,6 +979,10 @@ export const AR = {
   '{n} votes': '{n} صوت',
   'Voting is closed. Here is what the community predicted.': 'انتهى التصويت. هذه توقعات الجمهور.',
   'Pick the champion and the third-place winner. Votes close when each match starts.': 'اختر بطل البطولة وصاحب المركز الثالث. يُغلق التصويت عند بداية كل مباراة.',
+  'Your pick: {team} — tap the other team to change it.': 'اختيارك: {team} — اضغط على الفريق الآخر لتغييره.',
+  'Tap a team to vote.': 'اضغط على فريق للتصويت.',
+  'Voting for this match is closed.': 'انتهى التصويت لهذه المباراة.',
+  'The vote was not saved. Please try again.': 'لم يُحفظ التصويت. حاول مرة أخرى.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

@@ -1,11 +1,20 @@
-// "Predict the winner" minigame: votes come from a Google Form whose answers land in the spreadsheet. The Refresh job
-// counts them into static-site/votes.json (totals only); this card shows the share of each team and links to the form.
+// "Predict the winner" minigame, voted on the site. Votes go to a Google Apps Script attached to the spreadsheet
+// (scripts/vote-apps-script.gs), which saves them in the Vote tab and returns the totals. Its address reaches the site
+// through the Refresh job (static-site/votes.json → apiUrl). One vote per browser per question; changing it replaces it.
 import { useEffect, useState } from 'react';
 import { useLang } from '../lib/i18n.jsx';
 import { useData } from '../lib/data.jsx';
 import { SNAPSHOT } from '../lib/env.js';
 import { TeamLogo } from './brand.jsx';
-import { Vote, Trophy, Medal, ExternalLink, Check } from '../icons.js';
+import { Vote, Trophy, Medal, Check } from '../icons.js';
+
+const MINE = 'ah_votes';
+function voterId() {
+  let id = localStorage.getItem('ah_voter');
+  if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('ah_voter', id); }
+  return id;
+}
+const mine = () => { try { return JSON.parse(localStorage.getItem(MINE) || '{}'); } catch { return {}; } };
 
 export function usePredictions() {
   const [data, setData] = useState(null);
@@ -16,33 +25,41 @@ export function usePredictions() {
   return data;
 }
 
-function Poll({ poll, t }) {
-  const { teamById, stages } = useData();
-  const m = stages[0]?.matches.find((x) => x.id === poll.matchId);
-  const started = m && (m.status === 'done' || m.live || (m.scheduledAt && Date.parse(m.scheduledAt) <= Date.now()));
-  const winner = m?.status === 'done' ? m.result?.winner : null;
-  const total = poll.total || 0;
-  const Icon = poll.key === 'final' ? Trophy : Medal;
+function Poll({ k, m, counts, pick, busy, onVote, t }) {
+  const { teamById } = useData();
+  const started = m.status === 'done' || m.live || (m.scheduledAt && Date.parse(m.scheduledAt) <= Date.now());
+  const ready = m.slots.every((s) => teamById.get(s.team));
+  const open = ready && !started && counts?.open !== false;
+  const winner = m.status === 'done' ? m.result?.winner : null;
+  const total = counts?.total || 0;
+  const Icon = k === 'final' ? Trophy : Medal;
+  const voted = !!pick;
   return (
     <div className="pred-poll">
       <div className="pred-poll-head">
         <Icon size={16} color="var(--gold)" />
-        <b>{poll.key === 'final' ? t('Who wins the final?') : t('Who takes third place?')}</b>
-        <span className={`pred-state ${started ? 'closed' : 'open'}`}>{winner ? t('Result') : started ? t('Voting closed') : t('Voting open')}</span>
+        <b>{k === 'final' ? t('Who wins the final?') : t('Who takes third place?')}</b>
+        <span className={`pred-state ${open ? 'open' : 'closed'}`}>{winner ? t('Result') : open ? t('Voting open') : t('Voting closed')}</span>
       </div>
-      {poll.teams.map((x) => {
-        const tm = teamById.get(x.id);
-        const pct = total ? Math.round((x.votes / total) * 100) : 0;
+      {m.slots.map((s, i) => {
+        const tm = teamById.get(s.team);
+        const v = counts?.teams?.find((x) => x.name === tm?.name)?.votes || 0;
+        const pct = total ? Math.round((v / total) * 100) : 0;
+        const isPick = tm && pick === tm.name;
         return (
-          <div key={x.id || Math.random()} className={`pred-team ${winner && winner === x.id ? 'won' : ''}`}>
+          <button key={s.team || i} type="button" disabled={!open || busy || !tm} onClick={() => onVote(k, tm.name)}
+            className={`pred-team ${isPick ? 'picked' : ''} ${winner && winner === s.team ? 'won' : ''}`}>
             <TeamLogo team={tm} size={28} />
-            <span className="pred-name">{tm?.name || t('TBD')}{winner && winner === x.id && <Check size={14} />}</span>
-            <span className="pred-bar"><span style={{ width: `${pct}%` }} /></span>
-            <span className="pred-pct num">{pct}%</span>
-          </div>
+            <span className="pred-name">{tm?.name || t('TBD')}{(isPick || (winner && winner === s.team)) && <Check size={14} />}</span>
+            <span className="pred-bar"><span style={{ width: `${voted || !open ? pct : 0}%` }} /></span>
+            <span className="pred-pct num">{voted || !open ? `${pct}%` : ''}</span>
+          </button>
         );
       })}
-      <div className="pred-foot num">{t('{n} votes', { n: total })}</div>
+      <div className="pred-foot">
+        <span className="num">{t('{n} votes', { n: total })}</span>
+        {open && <span>{voted ? t('Your pick: {team} — tap the other team to change it.', { team: pick }) : t('Tap a team to vote.')}</span>}
+      </div>
     </div>
   );
 }
@@ -50,21 +67,40 @@ function Poll({ poll, t }) {
 export function Predictions({ data }) {
   const { t } = useLang();
   const { stages } = useData();
-  if (!data?.formUrl || !data.polls?.length) return null;
-  const polls = data.polls.filter((p) => p.teams.some((x) => x.id));
-  if (!polls.length) return null;
-  const ms = polls.map((p) => stages[0]?.matches.find((x) => x.id === p.matchId)).filter(Boolean);
-  const allClosed = ms.length && ms.every((m) => m.status === 'done' || m.live || (m.scheduledAt && Date.parse(m.scheduledAt) <= Date.now()));
+  const [counts, setCounts] = useState(null);
+  const [picks, setPicks] = useState(mine);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const api = data?.apiUrl;
+  useEffect(() => {
+    if (!api) return;
+    fetch(`${api}?action=counts`).then((r) => r.json()).then((j) => setCounts(j.polls || null)).catch(() => {});
+  }, [api]);
+  const st = stages[0];
+  if (!api || !st) return null;
+  const W = st.matches.filter((m) => m.bracket === 'W');
+  const last = Math.max(...W.map((m) => m.round));
+  const list = [['final', W.find((m) => m.round === last)], ['third', st.matches.find((m) => m.bracket === '3P')]].filter((x) => x[1]);
+  const vote = async (k, team) => {
+    setBusy(true); setErr('');
+    try {
+      const q = new URLSearchParams({ action: 'vote', poll: k, team, voter: voterId() });
+      const j = await (await fetch(`${api}?${q}`)).json();
+      if (j.polls) setCounts(j.polls);
+      if (!j.ok) throw new Error(j.error === 'closed' ? t('Voting for this match is closed.') : t('The vote was not saved. Please try again.'));
+      const next = { ...mine(), [k]: team };
+      localStorage.setItem(MINE, JSON.stringify(next)); setPicks(next);
+    } catch (e) { setErr(e.message || t('The vote was not saved. Please try again.')); }
+    setBusy(false);
+  };
   return (
     <section className="section pred">
       <div className="section-head">
         <h2 className="section-title"><Vote style={{ verticalAlign: '-3px', marginInlineEnd: 10 }} color="var(--gold)" />{t('Predict the winner')}</h2>
-        {!allClosed && data.open !== false && (
-          <a className="btn btn-gold" href={data.formUrl} target="_blank" rel="noreferrer"><ExternalLink />{t('Vote now')}</a>
-        )}
       </div>
-      <p className="pred-intro">{allClosed ? t('Voting is closed. Here is what the community predicted.') : t('Pick the champion and the third-place winner. Votes close when each match starts.')}</p>
-      <div className="pred-grid">{polls.map((p) => <Poll key={p.key} poll={p} t={t} />)}</div>
+      <p className="pred-intro">{t('Pick the champion and the third-place winner. Votes close when each match starts.')}</p>
+      {err && <p className="pred-err">{err}</p>}
+      <div className="pred-grid">{list.map(([k, m]) => <Poll key={k} k={k} m={m} counts={counts?.[k]} pick={picks[k]} busy={busy} onVote={vote} t={t} />)}</div>
     </section>
   );
 }

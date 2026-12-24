@@ -147,10 +147,10 @@ try {
     const got = (await fetchVotesValues()) || {};
     const { polls, warnings } = countVotes(got.values || [], after.stages, after.teams, { sheetTz: conf.sheetTimeZone || 'Africa/Algiers' });
     const formUrl = got.formUrl || conf.formUrl || '';
-    fs.writeFileSync(path.join(ROOT, 'static-site', 'votes.json'), JSON.stringify({ updatedAt: new Date().toISOString(), formUrl, open: conf.open !== false, polls }));
+    fs.writeFileSync(path.join(ROOT, 'static-site', 'votes.json'), JSON.stringify({ updatedAt: new Date().toISOString(), apiUrl: got.apiUrl || conf.apiUrl || '', formUrl, open: conf.open !== false, polls }));
     last.votes = polls.reduce((a, p) => a + p.total, 0);
     if (got.values) last.warnings.push(...warnings);
-    else if (formUrl) last.warnings.push('Votes: the form has no answers yet (or its answers tab was not found).');
+    else if (formUrl && !got.apiUrl) last.warnings.push('Votes: the form has no answers yet (or its answers tab was not found).');
     console.log(`Votes: ${polls.map((p) => `${p.key} ${p.teams.map((x) => `${x.name} ${x.votes}`).join(' / ')}`).join('; ')}.`);
   } catch (e) {
     last.warnings.push(`The votes were not counted: ${e.message}`);
