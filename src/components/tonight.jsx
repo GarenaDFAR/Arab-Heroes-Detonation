@@ -6,6 +6,7 @@ import { useLang } from '../lib/i18n.jsx';
 import { useData } from '../lib/data.jsx';
 import { Link } from '../lib/router.jsx';
 import { TeamLogo } from './brand.jsx';
+import { Sparkles } from './sparkles.jsx';
 import { matchHref } from './matches.jsx';
 import { Countdown } from '../pages/Home.jsx';
 import { fmtTime, fmtDayLong, dayKey } from '../lib/time.js';
@@ -35,6 +36,7 @@ function Card({ st, m, big, banner }) {
   return (
     <div className={`tn-card ${big ? 'big' : ''} ${live ? 'is-live' : ''} ${done ? 'is-done' : ''}`}>
       {banner && <img className="tn-bg" src={banner} alt="" />}
+      <Sparkles density={big ? 1.3 : 0.9} />
       <div className="tn-body">
         <div className="tn-top">
           <span className="tn-label"><Icon size={15} />{m.bracket === '3P' ? t('Third place') : t('Grand final')}</span>
