@@ -7,6 +7,7 @@ import { MatchRow } from '../components/matches.jsx';
 import { Empty } from '../components/ui.jsx';
 import { stageWinner, estimateStage, bestOfFor } from '../../shared/engine.js';
 import { SNAPSHOT } from '../lib/env.js';
+import { Tonight } from '../components/tonight.jsx';
 import { DEFAULT_PRIZES } from '../../shared/prizes.js';
 import { fmtDate } from '../lib/time.js';
 import { ArrowRight, Network, CalendarDays, Trophy, Crown, Dices, MapIcon, Tv, Star } from '../icons.js';
@@ -104,6 +105,7 @@ export default function Home() {
       </section>
 
       <div className="wrap" style={{ paddingBottom: 80 }}>
+        <Tonight />
         {live.length > 0 && (
           <section className="section" style={{ marginTop: 10 }}>
             <div className="section-head"><h2 className="section-title"><span className="live-dot" style={{ display: 'inline-block', marginInlineEnd: 12, verticalAlign: 'middle' }} />{t('Live now')}</h2></div>

@@ -11,6 +11,9 @@ import { Countdown } from './Home.jsx';
 import { fmtDayLong, fmtTime } from '../lib/time.js';
 import { Star, Trophy, Medal, Crown, Tv, ArrowRight, X, Swords, MapIcon, Target, Zap, Flag } from '../icons.js';
 
+// a finished match keeps its winner as the slot index (0 or 1)
+const winnerTeam = (m) => (m?.status === 'done' && (m.winner === 0 || m.winner === 1) ? m.slots[m.winner]?.team ?? null : null);
+
 // custom round names hold both languages ("دور الـ16 · Round of 16"): keep the visitor's
 const rname = (st, m, t, lang) => { const n = roundName(st, m.bracket, m.round, t); const p = n.split(' · '); return p.length === 2 ? p[lang === 'ar' ? 0 : 1] : n; };
 
@@ -30,7 +33,7 @@ function Feature({ b, st, m, onZoom }) {
   const done = m?.status === 'done';
   const live = m?.status === 'live';
   const future = m?.scheduledAt && Date.parse(m.scheduledAt) > Date.now();
-  const win = done ? teamById.get(m.result?.winner) : null;
+  const win = done ? teamById.get(winnerTeam(m)) : null;
   const title = lang === 'ar' ? b.title : b.titleEn || b.title;
   return (
     <article className={`spot-feature ${live ? 'is-live' : ''}`}>
@@ -108,7 +111,7 @@ export default function Spotlight() {
   const W = st.matches.filter((m) => m.bracket === 'W');
   const finalM = W.find((m) => m.round === Math.max(...W.map((x) => x.round)));
   const thirdM = st.matches.find((m) => m.bracket === '3P');
-  const res = (m, i) => (m?.status === 'done' && m.result?.winner ? (i === 0 ? m.result.winner : m.slots.map((x) => x.team).find((x) => x !== m.result.winner)) : null);
+  const res = (m, i) => { const w = winnerTeam(m); return w == null ? null : i === 0 ? w : m.slots.map((x) => x.team).find((x) => x !== w); };
   const podium = [[res(finalM, 0), t('Champion'), Trophy], [res(finalM, 1), t('Runner-up'), Medal], [res(thirdM, 0), t('Third place'), Medal]];
   const finalists = finalM ? finalM.slots.map((x) => teamById.get(x.team)).filter(Boolean) : [];
   const road = (tm) => st.matches.filter((m) => m.status === 'done' && m.bracket === 'W' && m.slots.some((x) => x.team === tm.id) && m.result)
