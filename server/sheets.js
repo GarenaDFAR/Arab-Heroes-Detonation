@@ -643,7 +643,8 @@ export function parseMapsTab(values) {
     }
     if (/الفريق\s*\d|team\s*\d/i.test(c[vsIdx])) continue; // the header row ("الفريق 1 vs الفريق 2")
     const [a, b] = c[vsIdx].split(/\s+VS\s+/i).map((x) => x.trim());
-    const score = (cell) => { const m = /^(.+?):\s*(\d+)$/.exec(cell || ''); return m ? { team: m[1].trim(), n: Number(m[2]) } : null; };
+    // "KOD: 6", and also "KOD 6" (colon forgotten)
+    const score = (cell) => { const m = /^(.+?)(?:\s*[:：]\s*|\s+)(\d+)$/.exec(cell || ''); return m ? { team: m[1].trim(), n: Number(m[2]) } : null; };
     const g = groups.get(`${a}|${b}|${day}|${heading}`) || { a, b, day, date, heading, time: '', maps: [] };
     const time = parseClock(c[vsIdx + 1]);
     if (time && !g.time) g.time = time; // the match starts at its first map's time
