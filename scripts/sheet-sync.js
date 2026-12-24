@@ -33,7 +33,7 @@ try {
   const { db, kvSet, getTeams, updateTeam, UPLOAD_DIR } = await import('../server/db.js');
   const { seedFromStatic } = await import('../server/seed.js');
   const { publicState, HttpError } = await import('../server/tournament.js');
-  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, applyMatchTimes, fetchResultsValues, parseResults, applyResults, fetchTabById, parseMapsTab, applyMapResults, parseContentTab } = await import('../server/sheets.js');
+  const { fetchSheetValues, SheetError, parseTeamsSheet, normFull, applyMatchTimes, fetchResultsValues, parseResults, applyResults, fetchTabById, parseMapsTab, applyMapResults, parseContentTab, fetchVotesValues, countVotes } = await import('../server/sheets.js');
   const engine = await import('../shared/engine.js');
   const { syncTeamsFromValues } = await import('../server/sync-run.js');
 
@@ -138,6 +138,23 @@ try {
     last.warnings.push(`The المباريات tab was not read: ${e.message}`);
   }
   fs.writeFileSync(STATE, JSON.stringify(after));
+
+  // Predictions minigame: the Google Form's answers (Vote tab) → totals only in static-site/votes.json. The form link
+  // and options live in sheet-sync/vote.json. Never blocks the rest of the refresh.
+  try {
+    const CONF = path.join(ROOT, 'sheet-sync', 'vote.json');
+    const conf = fs.existsSync(CONF) ? JSON.parse(fs.readFileSync(CONF, 'utf8')) : {};
+    const got = (await fetchVotesValues()) || {};
+    const { polls, warnings } = countVotes(got.values || [], after.stages, after.teams, { sheetTz: conf.sheetTimeZone || 'Africa/Algiers' });
+    const formUrl = got.formUrl || conf.formUrl || '';
+    fs.writeFileSync(path.join(ROOT, 'static-site', 'votes.json'), JSON.stringify({ updatedAt: new Date().toISOString(), formUrl, open: conf.open !== false, polls }));
+    last.votes = polls.reduce((a, p) => a + p.total, 0);
+    if (got.values) last.warnings.push(...warnings);
+    else if (formUrl) last.warnings.push('Votes: the form has no answers yet (or its answers tab was not found).');
+    console.log(`Votes: ${polls.map((p) => `${p.key} ${p.teams.map((x) => `${x.name} ${x.votes}`).join(' / ')}`).join('; ')}.`);
+  } catch (e) {
+    last.warnings.push(`The votes were not counted: ${e.message}`);
+  }
 
   // KOL videos from the "Tournament content" tab → static-site/kols.json, with TikTok covers saved beside it
   // (TikTok's own cover links expire, so they are downloaded once). Never blocks the rest of the refresh.

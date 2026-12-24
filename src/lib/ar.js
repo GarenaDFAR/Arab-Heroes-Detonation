@@ -969,6 +969,16 @@ export const AR = {
   'KOL videos in the “Tournament content” tab: {n} ({m} new).': 'فيديوهات صناع المحتوى في تبويب “Tournament content”: {n} (جديدة: {m}).',
   'Video not loading? Try the other player': 'الفيديو لا يعمل؟ جرّب المشغّل الآخر',
   'Back to the first player': 'العودة إلى المشغّل الأول',
+  'Predict the winner': 'توقّع الفائز',
+  'Vote now': 'صوّت الآن',
+  'Who wins the final?': 'من سيفوز بالنهائي؟',
+  'Who takes third place?': 'من سيحصل على المركز الثالث؟',
+  'Voting open': 'التصويت مفتوح',
+  'Voting closed': 'انتهى التصويت',
+  'Result': 'النتيجة',
+  '{n} votes': '{n} صوت',
+  'Voting is closed. Here is what the community predicted.': 'انتهى التصويت. هذه توقعات الجمهور.',
+  'Pick the champion and the third-place winner. Votes close when each match starts.': 'اختر بطل البطولة وصاحب المركز الثالث. يُغلق التصويت عند بداية كل مباراة.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

@@ -1,0 +1,5 @@
+{
+  "note": "Predictions minigame. formUrl: the Google Form's link (Send → link). The form's answers go to the spreadsheet's Vote tab.",
+  "formUrl": "",
+  "sheetTimeZone": "Africa/Algiers"
+}

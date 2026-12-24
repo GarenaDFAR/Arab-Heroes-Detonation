@@ -8,6 +8,7 @@ import { Empty } from '../components/ui.jsx';
 import { stageWinner, estimateStage } from '../../shared/engine.js';
 import { DEFAULT_PRIZES } from '../../shared/prizes.js';
 import { fmtDate } from '../lib/time.js';
+import { Predictions, usePredictions } from '../components/predictions.jsx';
 import { ArrowRight, Network, CalendarDays, Trophy, Crown, Dices, MapIcon, Tv } from '../icons.js';
 
 export function stageSummary(st, t) {
@@ -34,6 +35,7 @@ function Countdown({ to }) {
 export default function Home() {
   const { t, L, lang } = useLang();
   const { settings: s, state, matches, stages, teamById } = useData();
+  const votes = usePredictions();
   const live = matches.filter((x) => x.m.status === 'live');
   const upcoming = matches
     .filter((x) => x.m.status === 'ready' || (x.m.status === 'pending' && x.m.scheduledAt))
@@ -109,6 +111,8 @@ export default function Home() {
             <div className="stack" style={{ '--gap': '8px' }}>{live.map((x) => <MatchRow key={x.key} st={x.st} m={x.m} />)}</div>
           </section>
         )}
+
+        <Predictions data={votes} />
 
         {prizes.length > 0 && (
           <section className="section">

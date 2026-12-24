@@ -106,7 +106,7 @@ export async function fetchMatchTimesValues() {
 }
 
 /** Values of the first tab matching each test (null where none matches). Tab titles may carry stray spaces. */
-async function fetchTabs(tests) {
+async function fetchTabs(tests, { render = 'FORMATTED_VALUE' } = {}) {
   const key = readServiceAccount();
   if (!key) throw new SheetError('Google Sheets is not connected yet. Add the service account key to the server (GOOGLE_SERVICE_ACCOUNT_JSON) and restart it.');
   if (!SHEET_ID) throw new SheetError('The spreadsheet ID is not set on the server yet. Add SHEET_ID and restart it.');
@@ -128,7 +128,7 @@ async function fetchTabs(tests) {
     if (!tab) { out.push(null); continue; }
     const range = `'${tab.title.replace(/'/g, "''")}'!A1:Z2000`;
     // FORMATTED_VALUE: times come back exactly as written in the sheet ("21:00").
-    const res = await call(`${base}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`, auth);
+    const res = await call(`${base}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=${render}&dateTimeRenderOption=SERIAL_NUMBER`, auth);
     if (!res.ok) throw new SheetError(explain(res.status));
     out.push((await res.json()).values || []);
   }
@@ -769,4 +769,78 @@ export function parseContentTab(values) {
   }
   if (!col && rows.length) warnings.push('Content: the header row (… | Video link | …) was not found, so no videos were read.');
   return { videos, warnings };
+}
+
+// ---------------------------------------------------------------- predictions (the "Vote" tab: Google Form answers)
+/**
+ * The votes tab: the Google Form's answers (Timestamp, then one column per question). Read unformatted, so timestamps
+ * are serial numbers in the spreadsheet's time zone. Returns null when there is no such tab or it is empty.
+ */
+export async function fetchVotesValues(id = process.env.SHEET_VOTES_GID || '509294428') {
+  if (process.env.SHEET_VALUES_FILE) return null;
+  // Google Forms writes its answers to a tab of its own ("Form Responses 1" / "إجابات النموذج 1"); the Vote tab may hold
+  // the answers itself, or just the form's link.
+  const [vote, responses] = await fetchTabs([
+    (_t, sheetId) => String(sheetId) === String(id),
+    (title) => /form responses|إجابات النموذج|ردود النموذج|responses/i.test(title),
+  ], { render: 'UNFORMATTED_VALUE' });
+  const all = [...(vote || []), ...(responses || [])].flat().map((x) => String(x ?? ''));
+  const formUrl = all.find((x) => /^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)\S+$/i.test(x.trim()))?.trim() || '';
+  const hasHeader = (v) => Array.isArray(v?.[0]) && v[0].some((h) => /timestamp|الطابع الزمني/i.test(String(h ?? '')));
+  return { formUrl, values: hasHeader(vote) ? vote : hasHeader(responses) ? responses : null };
+}
+
+/**
+ * Count the predictions for each poll ({ key, matchId, label }) of the first stage's final and third-place matches.
+ * A question column belongs to a poll by its header (final/النهائي, third/الثالث). An answer counts for the team whose
+ * name it is; one vote per Game ID when the form asks for it (the last one counts); answers sent after the match
+ * started are not counted. sheetTz is the spreadsheet's time zone (for the timestamps). Only totals are returned.
+ */
+export function countVotes(values, stages, teams, { sheetTz = 'Africa/Algiers' } = {}) {
+  const rows = Array.isArray(values) ? values : [];
+  const warnings = [];
+  const st = stages?.[0];
+  if (!st) return { polls: [], warnings };
+  const final = st.matches.find((m) => m.bracket === 'W' && !st.matches.some((x) => x.bracket === 'W' && x.round > m.round));
+  const third = st.matches.find((m) => m.bracket === '3P');
+  const head = (rows[0] || []).map((x) => String(x ?? '').trim());
+  const col = (re) => head.findIndex((h) => re.test(h));
+  const cTime = col(/timestamp|الطابع الزمني|التاريخ|الوقت/i);
+  const cId = col(/game\s*id|معرّف|معرف|الآيدي|الايدي|\bid\b/i);
+  const defs = [
+    { key: 'final', m: final, c: col(/final|النهائي|البطل/i) },
+    { key: 'third', m: third, c: col(/third|الثالث|3rd/i) },
+  ].filter((d) => d.m);
+  // the "final" header test must not catch the third-place question ("… النهائي … الثالث")
+  for (const d of defs) if (d.key === 'final' && d.c > -1 && /third|الثالث|3rd/i.test(head[d.c])) d.c = head.findIndex((h, i) => i !== d.c && /final|النهائي|البطل/i.test(h) && !/third|الثالث|3rd/i.test(h));
+  const nameOf = new Map(teams.map((tm) => [tm.id, tm.name]));
+  const key = (n) => normFull(cleanTeamName(String(n ?? '').replace(/\([^)]*\)/g, ' ')));
+  const toUtc = (serial) => {
+    if (typeof serial !== 'number') { const d = Date.parse(serial); return Number.isNaN(d) ? null : d; }
+    const wall = new Date(Math.round((serial - 25569) * 86400000)); // wall-clock time in the sheet's zone
+    return Date.parse(zonedIso(wall.getUTCFullYear(), wall.getUTCMonth() + 1, wall.getUTCDate(), wall.getUTCHours(), wall.getUTCMinutes(), sheetTz));
+  };
+  const polls = [];
+  for (const d of defs) {
+    const ids = d.m.slots.map((s) => s.team).filter((x) => nameOf.has(x));
+    const poll = { key: d.key, matchId: d.m.id, num: d.m.num, teams: d.m.slots.map((s) => ({ id: s.team, name: nameOf.get(s.team) || null, votes: 0 })), total: 0, closesAt: d.m.scheduledAt || null, late: 0, other: 0 };
+    if (d.c < 0) { if (rows.length > 1) warnings.push(`Votes: no column for the ${d.key === 'final' ? 'final' : 'third-place'} question (its title should mention ${d.key === 'final' ? 'النهائي' : 'الثالث'}).`); polls.push(poll); continue; }
+    const latest = new Map(); // voter → answer (last one counts)
+    rows.slice(1).forEach((r, i) => {
+      const answer = r?.[d.c];
+      if (answer == null || String(answer).trim() === '') return;
+      const at = cTime > -1 ? toUtc(r[cTime]) : null;
+      if (poll.closesAt && at != null && at >= Date.parse(poll.closesAt)) { poll.late++; return; }
+      const voter = cId > -1 && String(r[cId] ?? '').trim() ? `id:${String(r[cId]).replace(/\s/g, '')}` : `row:${i}`;
+      latest.set(voter, answer);
+    });
+    for (const a of latest.values()) {
+      const tm = poll.teams.find((x) => x.name && (key(x.name) === key(a) || normFull(x.name) === normFull(a)));
+      if (tm) { tm.votes++; poll.total++; } else poll.other++;
+    }
+    if (poll.other) warnings.push(`Votes: ${poll.other} answer(s) for the ${d.key === 'final' ? 'final' : 'third place'} are not one of the two teams (the form's choices should be the team names).`);
+    if (ids.length < 2) warnings.push(`Votes: the ${d.key === 'final' ? 'final' : 'third-place'} match does not have both teams yet.`);
+    polls.push(poll);
+  }
+  return { polls, warnings };
 }
