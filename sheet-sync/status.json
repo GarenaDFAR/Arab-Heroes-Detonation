@@ -1,7 +1,7 @@
 {
-  "requestId": "rmy1z5ggsunjk",
+  "requestId": "rmy2c7mryrfz8",
   "by": "dfmena4",
-  "at": "2026-12-24T19:48:49.887Z",
+  "at": "2026-12-25T01:54:27.844Z",
   "ok": true,
   "teamsInSheet": 22,
   "teamsUpdated": 0,
@@ -26,8 +26,8 @@
     "المباريات: KNZ vs RKG has a finished map without both scores (write them like “KNZ: 7”).",
     "المباريات: KNZ vs RKG has a finished map without both scores (write them like “KNZ: 7”)."
   ],
-  "resultsUpdated": 0,
-  "matchTimesUpdated": 2,
+  "resultsUpdated": 1,
+  "matchTimesUpdated": 0,
   "liveUpdated": 1,
   "kolVideos": 25,
   "kolNew": 0
