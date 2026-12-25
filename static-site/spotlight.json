@@ -9,6 +9,12 @@
       "champion": true
     },
     {
+      "id": "standings",
+      "image": "spotlight/standings.webp",
+      "title": "ترتيب فرق البطولة",
+      "titleEn": "Final standings"
+    },
+    {
       "id": "final",
       "image": "spotlight/final.webp",
       "match": "W5-1",
