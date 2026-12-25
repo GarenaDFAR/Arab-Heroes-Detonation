@@ -42,9 +42,13 @@ export default function Home() {
     .filter((x) => x.m.status === 'ready' || (x.m.status === 'pending' && x.m.scheduledAt))
     .sort((a, b) => (Date.parse(a.m.scheduledAt || '9999') - Date.parse(b.m.scheduledAt || '9999')) || a.st.idx - b.st.idx)
     .slice(0, 5);
+  // Once nothing is left to play, only results are shown (full width, a few more of them); at equal times the
+  // later round comes first and the final before the third-place match.
+  const finished = !live.length && !upcoming.length && matches.some((x) => x.m.status === 'done');
   const results = matches.filter((x) => x.m.status === 'done')
-    .sort((a, b) => Date.parse(b.m.scheduledAt || 0) - Date.parse(a.m.scheduledAt || 0) || b.st.idx - a.st.idx)
-    .slice(0, 5);
+    .sort((a, b) => Date.parse(b.m.scheduledAt || 0) - Date.parse(a.m.scheduledAt || 0) || b.st.idx - a.st.idx
+      || b.m.round - a.m.round || (a.m.bracket === '3P') - (b.m.bracket === '3P'))
+    .slice(0, finished ? 8 : 5);
   const last = stages[stages.length - 1];
   const champ = last && last.status !== 'setup' ? teamById.get(stageWinner(last)) : null;
   const liveStage = stages.find((x) => x.status === 'live' && !x.complete);
@@ -129,12 +133,12 @@ export default function Home() {
           </section>
         )}
 
-        <section className="section" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 520px), 1fr))', gap: 28 }}>
-          <div>
+        <section className="section" style={{ display: 'grid', gridTemplateColumns: finished ? '1fr' : 'repeat(auto-fit, minmax(min(100%, 520px), 1fr))', gap: 28 }}>
+          {!finished && <div>
             <div className="section-head"><h2 className="section-title">{t('Up next')}</h2><Link to="/schedule" className="btn btn-quiet btn-sm">{t('Full schedule')}<ArrowRight style={arrow} /></Link></div>
             {upcoming.length ? <div className="stack" style={{ '--gap': '8px' }}>{upcoming.map((x) => <MatchRow key={x.key} st={x.st} m={x.m} />)}</div>
               : <div className="panel"><Empty icon={<CalendarDays />}>{t('No matches scheduled yet.')}</Empty></div>}
-          </div>
+          </div>}
           <div>
             <div className="section-head"><h2 className="section-title">{t('Latest results')}</h2><Link to="/bracket" className="btn btn-quiet btn-sm">{t('Bracket')}<ArrowRight style={arrow} /></Link></div>
             {results.length ? <div className="stack" style={{ '--gap': '8px' }}>{results.map((x) => <MatchRow key={x.key} st={x.st} m={x.m} />)}</div>
