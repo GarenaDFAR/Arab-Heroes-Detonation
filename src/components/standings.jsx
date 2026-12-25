@@ -68,7 +68,7 @@ export function FinalStandings({ st, title = true, mvp = true }) {
           <span className="st-champ-poster"><img src={CHAMP_IMG} alt="" onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }} /></span>
         </span>
       </Link>
-      <div className="st-podium">
+      <div className={`st-podium ${mvp && kills?.mvp ? 'four' : ''}`}>
         {podium.map((r) => {
           const tm = teamById.get(r.teams[0]);
           const Icon = r.from === 2 ? Trophy : Medal;
@@ -82,8 +82,8 @@ export function FinalStandings({ st, title = true, mvp = true }) {
             </Link>
           );
         })}
+        {mvp && <MvpCard kills={kills} />}
       </div>
-      {mvp && <MvpCard kills={kills} />}
       {rest.length > 0 && (
         <div className="st-rest">
           {rest.map((r) => (

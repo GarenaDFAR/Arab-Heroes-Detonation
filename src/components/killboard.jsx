@@ -18,54 +18,45 @@ function useTeamByName() {
   return (name) => teams.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
 }
 
-/** The MVP card, shown under the podium in the final standings. */
+/** The MVP card, the same size as the podium cards in the final standings. */
 export function MvpCard({ kills }) {
-  const { t, L } = useLang();
+  const { t } = useLang();
   const { settings: s } = useData();
   const team = useTeamByName();
   if (!kills?.mvp) return null;
   const prizes = s.prizes ?? DEFAULT_PRIZES;
   const prize = prizes.find((p) => /mvp|أفضل لاعب/i.test(`${p.label_en} ${p.label_ar}`))?.amount;
   return (
-    <div className="kb-mvp-mini">
-      <span className="kb-badge">MVP</span>
-      <TeamLogo team={team(kills.mvp.team)} size={46} />
-      <span className="kb-mvp-mini-text"><b>{kills.mvp.name}</b><span>{kills.mvp.team} · {t('Most kills in the tournament')}</span></span>
-      <span className="kb-mvp-mini-k num"><b>{kills.mvp.kills}</b>{t('kills')}</span>
-      {prize && <span className="st-prize num"><img src={TICKET_IMG} alt="" />{prize} {L(s, 'prizeUnit')}</span>}
+    <div className="st-pod mvp">
+      <span className="st-pod-place kb-mvp-tag">MVP</span>
+      <TeamLogo team={team(kills.mvp.team)} size={58} />
+      <span className="st-pod-text"><b>{kills.mvp.name}</b><span>{kills.mvp.team} · {kills.mvp.kills} {t('kills')}</span></span>
+      {prize && <span className="st-prize num"><img src={TICKET_IMG} alt="" />{prize}</span>}
+      <Crosshair size={18} className="st-pod-icon" />
     </div>
   );
 }
 
-/** The full top-kills section for the stats page. */
+/** The top-kills list: the MVP as the highlighted first row, then 2nd to 10th. */
 export function KillBoard({ kills }) {
   const { t } = useLang();
   const team = useTeamByName();
   if (!kills?.players?.length) return null;
-  const [top, ...rest] = kills.players;
-  const max = top.kills;
+  const max = kills.players[0].kills;
   return (
-    <section className="section killboard">
-      <div className="section-head"><h2 className="section-title">{t('Top kills')}</h2></div>
-      <div className="kb-mvp">
-        <span className="kb-badge">MVP</span>
-        <TeamLogo team={team(top.team)} size={96} />
-        <span className="kb-mvp-text"><b>{top.name}</b><span>{top.team}</span></span>
-        <span className="kb-mvp-k"><b className="num">{top.kills}</b><span>{t('kills')}</span></span>
-        <Crown className="kb-crown" size={120} />
-      </div>
+    <div className="kb">
       <div className="kb-list">
-        {rest.map((p, i) => (
-          <div key={p.name} className={`kb-row r${i + 2}`}>
-            <span className="kb-rk num">{i + 2}</span>
-            <TeamLogo team={team(p.team)} size={36} />
-            <span className="kb-name"><b>{p.name}</b><small>{p.team}</small></span>
+        {kills.players.map((p, i) => (
+          <div key={p.name} className={`kb-row r${i + 1}`}>
+            <span className="kb-rk num">{i === 0 ? <Crown size={18} /> : i + 1}</span>
+            <TeamLogo team={team(p.team)} size={i === 0 ? 44 : 34} />
+            <span className="kb-name"><b>{p.name}{i === 0 && <em className="kb-tag">MVP</em>}</b><small>{p.team} · {t('{n} maps', { n: p.maps })}</small></span>
             <span className="kb-bar"><i style={{ width: `${(p.kills / max) * 100}%` }} /></span>
             <span className="kb-k num">{p.kills}</span>
           </div>
         ))}
       </div>
       <p className="muted kb-note"><Crosshair size={13} /> {t('Kills from every map, preliminaries to the final.')}</p>
-    </section>
+    </div>
   );
 }
