@@ -145,7 +145,7 @@ export function Header() {
   const drawLive = !SNAPSHOT && stages.some((s) => s.draw && s.status === 'setup');
   const nav = [
     { to: '/', label: t('Overview'), icon: House },
-    ...(SNAPSHOT ? [{ to: '/spotlight', label: t('Spotlight'), icon: Star }] : []),
+    ...(SNAPSHOT ? [{ to: '/stats', label: t('Stats'), icon: Star }] : []),
     { to: '/bracket', label: t('Bracket'), icon: Network, live: liveCount > 0 },
     { to: '/schedule', label: t('Schedule'), icon: CalendarDays },
     { to: '/teams', label: t('Teams'), icon: Users },
