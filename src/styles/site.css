@@ -672,3 +672,13 @@
 }
 .spot .spot-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 760px) { .spot .spot-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* placed teams (2nd-4th) */
+.fate-placed { border: 1px solid var(--line); color: var(--text); background: rgba(255, 255, 255, 0.04); }
+.fate-placed.p2 { color: #e4e4ee; border-color: rgba(220, 220, 230, 0.45); background: rgba(220, 220, 230, 0.08); }
+.fate-placed.p3 { color: #e0a36c; border-color: rgba(205, 140, 90, 0.5); background: rgba(205, 140, 90, 0.1); }
+.fate-placed.p4 { color: #9fb6d6; border-color: rgba(120, 150, 200, 0.45); background: rgba(120, 150, 200, 0.08); }
+/* 4th place card */
+.st-pod.p4 { border-color: rgba(120, 150, 200, 0.45); background: linear-gradient(135deg, rgba(120, 150, 200, 0.1), transparent 60%), var(--panel, #141210); }
+.st-pod.p4 .st-pod-place { color: #9fb6d6; }
+.record span > b[dir="ltr"] { margin-inline-end: 5px; }

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api } from './api.js';
 import { setDisplayZone } from './time.js';
 import { SNAPSHOT } from './env.js';
-import { BYE, maxRound, eliminations, stageWinner, qualifiers } from '../../shared/engine.js';
+import { BYE, maxRound, eliminations, stageWinner, qualifiers, placements } from '../../shared/engine.js';
 
 // ---------------------------------------------------------------- tournament data
 const DataCtx = createContext(null);
@@ -218,6 +218,12 @@ export function teamFate(stages, team) {
   for (const st of stages) if (st.status !== 'setup' && st.seeding.includes(team.id)) latest = st;
   if (!latest) return { kind: 'waiting' };
   if (latest.type === 'single_elim' || latest.type === 'double_elim') {
+    // once the final is played, the top four have a place, not "still in the race"
+    if (latest === last && stageWinner(latest) != null) {
+      const top = placements(latest).slice(0, latest.matches.some((m) => m.id === '3P' && m.status === 'done') ? 4 : 2).map((p) => p.team);
+      const i = top.indexOf(team.id);
+      if (i > 0) return { kind: 'placed', place: i + 1 };
+    }
     const e = eliminations(latest).get(team.id);
     if (e) return { kind: 'out', stage: latest, match: latest.matches.find((m) => m.id === e.matchId) };
     return { kind: 'alive', stage: latest };

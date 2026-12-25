@@ -236,7 +236,7 @@ export function Standings({ st, group, gi, highlight }) {
                 <td className="c num w">{r.w}</td>
                 <td className="c num">{r.l}</td>
                 {st.type === 'swiss' && <td className="c num">{r.buchholz}</td>}
-                <td className="c num">{r.mw}–{r.ml}</td>
+                <td className="c num" dir="ltr">{r.mw}–{r.ml}</td>
                 <td className={`c num ${rd > 0 ? 'pos' : rd < 0 ? 'neg' : ''}`}><bdi dir="ltr">{rd > 0 ? `+${rd}` : rd}</bdi></td>
               </tr>
             );
