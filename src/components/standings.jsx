@@ -83,7 +83,10 @@ export function FinalStandings({ st, title = true }) {
         <div className="st-rest">
           {rest.map((r) => (
             <div key={r.place} className="st-tier">
-              <div className="st-tier-head"><span className="num" dir="ltr">{r.place}</span><small>{t('Out in {round}', { round: (roundName(st, 'W', r.round, t).split(' · ')[lang === 'ar' ? 0 : 1]) || roundName(st, 'W', r.round, t) })}</small></div>
+              <div className="st-tier-head">
+                <span>{t('Out in {round}', { round: (roundName(st, 'W', r.round, t).split(' · ')[lang === 'ar' ? 0 : 1]) || roundName(st, 'W', r.round, t) })}</span>
+                <small>{t('Shared places {range}', { range: '' })}<bdi className="num" dir="ltr">{r.place}</bdi></small>
+              </div>
               <div className="st-tier-teams">
                 {r.teams.map((id) => { const tm = teamById.get(id); return <Link key={id} to={`/teams/${id}`} className="st-chip"><TeamLogo team={tm} size={26} />{tm?.name}</Link>; })}
               </div>
