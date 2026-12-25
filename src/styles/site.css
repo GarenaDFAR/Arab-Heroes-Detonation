@@ -588,9 +588,6 @@
 [dir="rtl"] .st-tier-head span[dir="ltr"] { text-align: right; }
 
 /* Champion card background + MVP / top kills */
-.st-champ-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 20% 22%; opacity: 0.42; z-index: 0; }
-.st-champ::before { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(270deg, rgba(14, 12, 10, 0.92) 30%, rgba(14, 12, 10, 0.35) 75%, rgba(14, 12, 10, 0.1)); }
-[dir="ltr"] .st-champ::before { background: linear-gradient(90deg, rgba(14, 12, 10, 0.92) 30%, rgba(14, 12, 10, 0.35) 75%, rgba(14, 12, 10, 0.1)); }
 .st-champ .sparkles { z-index: 0; }
 .kb-badge { position: absolute; top: -12px; inset-inline-start: 22px; background: var(--gold-hi); color: #0d0b09; font-weight: 900; font-size: 12.5px; letter-spacing: 3px; padding: 3px 10px; }
 .kb-mvp-mini { position: relative; display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 18px 18px 14px; border: 1px solid rgba(226, 196, 143, 0.6); background: linear-gradient(135deg, rgba(226, 196, 143, 0.14), transparent 60%), var(--panel, #141210); }
@@ -626,3 +623,15 @@
   .kb-bar { display: none; }
   .kb-mvp-mini { flex-wrap: wrap; }
 }
+
+.st-champ-poster { margin-inline-start: auto; align-self: stretch; display: flex; align-items: center; }
+.st-champ-poster img { display: block; height: 190px; width: auto; aspect-ratio: 4 / 5; object-fit: cover; border: 1px solid rgba(226, 196, 143, 0.5); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+@media (max-width: 760px) { .st-champ-poster { margin: 4px auto 0; width: 100%; justify-content: center; } .st-champ-poster img { height: auto; width: min(240px, 70%); } }
+/* stats page: section menu */
+.stat-nav { position: sticky; top: 64px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 0; margin: 18px 0 4px; background: linear-gradient(180deg, var(--bg, #0d0b09) 75%, transparent); }
+.stat-nav button { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); color: var(--text-2); font: inherit; font-weight: 700; font-size: 13.5px; padding: 7px 14px; cursor: pointer; }
+.stat-nav button:hover { border-color: var(--gold); color: var(--gold-hi); }
+.stat-part { scroll-margin-top: 130px; }
+.stat-part-title { display: flex; align-items: center; gap: 12px; margin: 46px 0 6px; color: var(--gold); font-size: 13px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+.stat-part-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(226, 196, 143, 0.4), transparent); }
+[dir="rtl"] .stat-part-title::after { background: linear-gradient(270deg, rgba(226, 196, 143, 0.4), transparent); }

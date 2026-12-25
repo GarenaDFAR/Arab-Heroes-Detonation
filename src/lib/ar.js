@@ -1028,6 +1028,8 @@ export const AR = {
   'kills': 'قتل',
   'Most kills in the tournament': 'أكثر لاعب قتلاً في البطولة',
   'Kills from every map, preliminaries to the final.': 'القتلات من كل الخرائط، من التمهيدي حتى النهائي.',
+  'Sections': 'الأقسام',
+  'Every team': 'كل الفرق',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

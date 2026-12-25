@@ -40,7 +40,7 @@ export function standingsOf(st) {
   return rows;
 }
 
-export function FinalStandings({ st, title = true }) {
+export function FinalStandings({ st, title = true, mvp = true }) {
   const { t, L, lang } = useLang();
   const { teamById, settings: s } = useData();
   const rows = standingsOf(st);
@@ -56,7 +56,6 @@ export function FinalStandings({ st, title = true }) {
     <section className="section standings">
       {title && <div className="section-head"><h2 className="section-title">{t('Final standings')}</h2></div>}
       <Link to={`/teams/${champ?.id}`} className="st-champ">
-        <img className="st-champ-bg" src={CHAMP_IMG} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <Sparkles density={1.4} />
         <span className="st-champ-body">
           <span className="st-crown"><Crown size={34} /></span>
@@ -66,7 +65,7 @@ export function FinalStandings({ st, title = true }) {
             <b>{champ?.name}</b>
             {prize(1) && <span className="st-prize num"><img src={TICKET_IMG} alt="" />{prize(1)} {unit}</span>}
           </span>
-          <span className="st-place-badge">1</span>
+          <span className="st-champ-poster"><img src={CHAMP_IMG} alt="" onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }} /></span>
         </span>
       </Link>
       <div className="st-podium">
@@ -84,7 +83,7 @@ export function FinalStandings({ st, title = true }) {
           );
         })}
       </div>
-      <MvpCard kills={kills} />
+      {mvp && <MvpCard kills={kills} />}
       {rest.length > 0 && (
         <div className="st-rest">
           {rest.map((r) => (
