@@ -1002,7 +1002,7 @@ export const AR = {
   'Arab Heroes · Detonation': 'أبطال العرب · وضع التفجير',
   'Final standings': 'الترتيب النهائي',
   'Fourth place': 'المركز الرابع',
-  'Out in {round}': 'خرج في {round}',
+  'Out in {round}': 'خرجوا من {round}',
   'Everything about the tournament, from the preliminaries to the final.': 'كل أرقام البطولة، من التمهيدي حتى النهائي.',
   'In numbers': 'بالأرقام',
   'Records': 'الأرقام القياسية',
@@ -1023,6 +1023,7 @@ export const AR = {
   'Round by round': 'دوراً بدور',
   'Round': 'الدور',
   'Champion\'s road': 'طريق البطل',
+  'Shared places {range}': 'المراكز المشتركة {range}',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.
