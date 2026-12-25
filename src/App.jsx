@@ -61,7 +61,7 @@ const ROUTES = [
   ['/rules', Rules],
   ['/register', Register],
   ['/draw', SNAPSHOT ? SharedDraw : DrawPage],
-  ...(SNAPSHOT ? [['/admin', AdminPage], ['/kols', KolsPage], ['/spotlight', SpotPage]] : []),
+  ...(SNAPSHOT ? [['/admin', AdminPage], ['/kols', KolsPage], ['/stats', SpotPage], ['/spotlight', SpotPage]] : []),
 ].filter(([p]) => !(SNAPSHOT && p === '/register'));
 
 function NotFound() {

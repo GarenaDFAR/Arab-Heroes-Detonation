@@ -8,6 +8,7 @@ import { Empty } from '../components/ui.jsx';
 import { stageWinner, estimateStage, bestOfFor } from '../../shared/engine.js';
 import { SNAPSHOT } from '../lib/env.js';
 import { Tonight } from '../components/tonight.jsx';
+import { FinalStandings, standingsOf } from '../components/standings.jsx';
 import { DEFAULT_PRIZES } from '../../shared/prizes.js';
 import { fmtDate } from '../lib/time.js';
 import { ArrowRight, Network, CalendarDays, Trophy, Crown, Dices, MapIcon, Tv, Star } from '../icons.js';
@@ -88,7 +89,7 @@ export default function Home() {
             {drawing ? <Link to="/draw" className="btn btn-red btn-lg"><Dices />{t('Watch the live draw')}</Link>
               : s.registrationOpen ? <Link to="/register" className="btn btn-gold btn-lg">{t('Register your team')}<ArrowRight style={arrow} /></Link>
                 : <Link to="/bracket" className="btn btn-gold btn-lg"><Network />{t('View bracket')}</Link>}
-            {SNAPSHOT && <Link to="/spotlight" className="btn btn-dark btn-lg"><Star />{t('Spotlight')}</Link>}
+            {SNAPSHOT && <Link to="/stats" className="btn btn-dark btn-lg"><Star />{t('Tournament stats')}</Link>}
             <Link to="/schedule" className="btn btn-dark btn-lg"><CalendarDays />{t('Schedule')}</Link>
             {s.streamUrl && <a href={s.streamUrl} target="_blank" rel="noreferrer" className="btn btn-dark btn-lg"><Tv />{t('Live stream')}</a>}
           </div>
@@ -105,7 +106,7 @@ export default function Home() {
       </section>
 
       <div className="wrap" style={{ paddingBottom: 80 }}>
-        <Tonight />
+        {standingsOf(stages[0]) ? <FinalStandings st={stages[0]} /> : <Tonight />}
         {live.length > 0 && (
           <section className="section" style={{ marginTop: 10 }}>
             <div className="section-head"><h2 className="section-title"><span className="live-dot" style={{ display: 'inline-block', marginInlineEnd: 12, verticalAlign: 'middle' }} />{t('Live now')}</h2></div>
