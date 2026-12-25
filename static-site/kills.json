@@ -1,0 +1,71 @@
+{
+  "note": "Top kills from the end-of-map scoreboards (57 maps, preliminary to final). Read from the screenshots; the MVP is the player with the most kills.",
+  "maps": 57,
+  "mvp": {
+    "name": "GWY",
+    "team": "SA",
+    "kills": 177
+  },
+  "players": [
+    {
+      "name": "GWY",
+      "team": "SA",
+      "kills": 177,
+      "maps": 14
+    },
+    {
+      "name": "Eazy",
+      "team": "RKG",
+      "kills": 163,
+      "maps": 14
+    },
+    {
+      "name": "BRQ",
+      "team": "SA",
+      "kills": 151,
+      "maps": 17
+    },
+    {
+      "name": "M7SN",
+      "team": "SA",
+      "kills": 136,
+      "maps": 15
+    },
+    {
+      "name": "itA",
+      "team": "RKG",
+      "kills": 109,
+      "maps": 14
+    },
+    {
+      "name": "M5RB",
+      "team": "SA",
+      "kills": 108,
+      "maps": 13
+    },
+    {
+      "name": "HAMAD",
+      "team": "RKG",
+      "kills": 107,
+      "maps": 14
+    },
+    {
+      "name": "GodFather",
+      "team": "KnZ",
+      "kills": 97,
+      "maps": 11
+    },
+    {
+      "name": "aldringod",
+      "team": "KnZ",
+      "kills": 96,
+      "maps": 11
+    },
+    {
+      "name": "Hakari",
+      "team": "KnZ",
+      "kills": 94,
+      "maps": 11
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { Link } from '../lib/router.jsx';
 import { TeamLogo } from '../components/brand.jsx';
 import { matchHref } from '../components/matches.jsx';
 import { FinalStandings, standingsOf } from '../components/standings.jsx';
+import { KillBoard, useKills } from '../components/killboard.jsx';
 import { fmtDate } from '../lib/time.js';
 import { Trophy, Crown, X, Swords, MapIcon, Target, Zap, Flag, CalendarDays, Ban, Users, Layers } from '../icons.js';
 
@@ -71,6 +72,7 @@ export default function Stats() {
   const { t, lang, L } = useLang();
   const { stages, teamById, settings: s, state } = useData();
   const banners = useBanners();
+  const kills = useKills();
   const [zoom, setZoom] = useState(null);
   const [sort, setSort] = useState('place');
   useEffect(() => {
@@ -124,6 +126,8 @@ export default function Stats() {
       </div>
 
       <FinalStandings st={st} />
+
+      <KillBoard kills={kills} />
 
       <section className="section">
         <div className="section-head"><h2 className="section-title">{t('In numbers')}</h2></div>

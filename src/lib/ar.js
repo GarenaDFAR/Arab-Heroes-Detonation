@@ -1024,6 +1024,10 @@ export const AR = {
   'Round': 'الدور',
   'Champion\'s road': 'طريق البطل',
   'Shared places {range}': 'المراكز المشتركة {range}',
+  'Top kills': 'أكثر اللاعبين قتلاً',
+  'kills': 'قتل',
+  'Most kills in the tournament': 'أكثر لاعب قتلاً في البطولة',
+  'Kills from every map, preliminaries to the final.': 'القتلات من كل الخرائط، من التمهيدي حتى النهائي.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.

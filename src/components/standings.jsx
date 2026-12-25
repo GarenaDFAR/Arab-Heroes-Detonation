@@ -8,6 +8,9 @@ import { Sparkles } from './sparkles.jsx';
 import { placements, maxRound } from '../../shared/engine.js';
 import { DEFAULT_PRIZES } from '../../shared/prizes.js';
 import { Crown, Trophy, Medal } from '../icons.js';
+import { MvpCard, useKills } from './killboard.jsx';
+
+const CHAMP_IMG = 'spotlight/champions.webp';
 
 const winnerOf = (m) => (m?.status === 'done' && (m.winner === 0 || m.winner === 1) ? m.slots[m.winner]?.team : null);
 
@@ -48,10 +51,12 @@ export function FinalStandings({ st, title = true }) {
   const podium = rows.slice(1, 4).filter((r) => r.from <= 4);
   const rest = rows.filter((r) => r.from > 4);
   const unit = L(s, 'prizeUnit');
+  const kills = useKills();
   return (
     <section className="section standings">
       {title && <div className="section-head"><h2 className="section-title">{t('Final standings')}</h2></div>}
       <Link to={`/teams/${champ?.id}`} className="st-champ">
+        <img className="st-champ-bg" src={CHAMP_IMG} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <Sparkles density={1.4} />
         <span className="st-champ-body">
           <span className="st-crown"><Crown size={34} /></span>
@@ -79,6 +84,7 @@ export function FinalStandings({ st, title = true }) {
           );
         })}
       </div>
+      <MvpCard kills={kills} />
       {rest.length > 0 && (
         <div className="st-rest">
           {rest.map((r) => (
