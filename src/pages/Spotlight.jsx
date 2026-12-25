@@ -27,14 +27,14 @@ function compute(st, settings, tz) {
   const team = new Map();
   const T = (id) => { if (!team.has(id)) team.set(id, { id, mw: 0, ml: 0, gw: 0, gl: 0, rw: 0, rl: 0, maps: 0, ff: 0 }); return team.get(id); };
   const maps = new Map(); const rounds = new Map();
-  let games = 0, mapsWithScore = 0, roundsTotal = 0, flawless = 0, sweeps = 0, deciders = 0, overtime = 0, longest = null, withdrawals = 0;
+  const quit = []; let games = 0, mapsWithScore = 0, roundsTotal = 0, flawless = 0, sweeps = 0, deciders = 0, overtime = 0, longest = null, withdrawals = 0;
   const days = new Set();
   for (const m of done) {
     const ids = m.slots.map((s) => s.team); const w = winIdx(m);
     if (m.scheduledAt) days.add(new Date(m.scheduledAt).toLocaleDateString('en-CA', { timeZone: tz }));
     const R = rounds.get(`${m.bracket}${m.round}`) || { bracket: m.bracket, round: m.round, matches: 0, maps: 0, rounds: 0 };
     rounds.set(`${m.bracket}${m.round}`, R);
-    if (m.result?.forfeit) { withdrawals++; T(ids[w]).mw++; T(ids[1 - w]).ml++; T(ids[1 - w]).ff++; continue; }
+    if (m.result?.forfeit) { withdrawals++; quit.push(ids[1 - w]); T(ids[w]).mw++; T(ids[1 - w]).ml++; T(ids[1 - w]).ff++; continue; }
     R.matches++;
     T(ids[w]).mw++; T(ids[1 - w]).ml++;
     const sc = m.result?.score || [0, 0];
@@ -45,7 +45,7 @@ function compute(st, settings, tz) {
     if (sc[0] + sc[1] === bo && bo > 1) deciders++;
     for (const g of m.result?.games || []) {
       if (!g?.r) continue;
-      if (!g.map) { withdrawals++; games--; R.maps--; continue; } // a map a team withdrew from: not played
+      if (!g.map) { withdrawals++; quit.push(ids[1 - w]); games--; R.maps--; continue; } // a map a team withdrew from: not played
       mapsWithScore++;
       const tot = g.r[0] + g.r[1]; roundsTotal += tot; R.rounds += tot;
       ids.forEach((id, i) => { T(id).rw += g.r[i]; T(id).rl += g.r[1 - i]; T(id).maps++; });
@@ -60,7 +60,7 @@ function compute(st, settings, tz) {
   const teams = [...team.values()].map((x) => ({ ...x, diff: x.rw - x.rl }));
   const top = (key, list = teams) => { const best = Math.max(...list.map((x) => x[key])); return { ids: list.filter((x) => x[key] === best).map((x) => x.id), n: best }; };
   return {
-    matches: real.length, games, mapsWithScore, roundsTotal, flawless, sweeps, deciders, overtime, withdrawals, days: days.size,
+    matches: real.length, quit, games, mapsWithScore, roundsTotal, flawless, sweeps, deciders, overtime, withdrawals, days: days.size,
     longest, teams, maps: [...maps.values()].sort((a, b) => b.played - a.played),
     rounds: [...rounds.values()].sort((a, b) => (a.bracket === '3P') - (b.bracket === '3P') || a.round - b.round),
     mostMaps: top('gw'), mostRounds: top('rw'), bestDiff: top('diff'),
@@ -97,7 +97,7 @@ export default function Stats() {
     { icon: Layers, k: t('Maps played'), v: S.games },
     { icon: Target, k: t('Rounds played'), v: S.roundsTotal, sub: t('from the Round of 16') },
     { icon: CalendarDays, k: t('Match days'), v: S.days },
-    { icon: Ban, k: t('Withdrawals'), v: S.withdrawals },
+    { icon: Ban, k: t('Withdrawals'), v: S.withdrawals, sub: S.quit.map(name).join(' · ') },
   ];
   const lg = S.longest && (() => { const g = S.longest.g; const w = g.r[0] > g.r[1] ? 0 : 1; return { v: `${g.r[w]} - ${g.r[1 - w]}`, sub: `${name(S.longest.ids[w])} ${t('vs')} ${name(S.longest.ids[1 - w])} · ${mapName(s, g.map)} · ${rn(S.longest.m.bracket, S.longest.m.round)}` }; })();
   const records = [
