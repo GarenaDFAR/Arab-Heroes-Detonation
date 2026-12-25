@@ -6,13 +6,17 @@ import { TeamLogo, Avatar, Flag, ClassBadge, CLASS_LABEL } from '../components/b
 import { MatchRow } from '../components/matches.jsx';
 import { Seg, Empty } from '../components/ui.jsx';
 import { countryName } from '../../shared/countries.js';
-import { Search, Users, Crown, Trophy, ShieldCheck, Ban, LayoutGrid, Table, ArrowDown, ArrowUp, User, MapIcon } from '../icons.js';
+import { Search, Users, Crown, Trophy, ShieldCheck, Ban, LayoutGrid, Table, ArrowDown, ArrowUp, User, MapIcon, Medal } from '../icons.js';
+
+// custom round names hold both languages ("دور الـ16 · Round of 16"): keep the visitor's
+const oneLang = (n, lang) => { const p = String(n).split(' · '); return p.length === 2 ? p[lang === 'ar' ? 0 : 1] : n; };
 
 function FateChip({ fate }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   if (fate.kind === 'champion') return <span className="fate fate-champ"><Trophy />{t('Champion')}</span>;
+  if (fate.kind === 'placed') return <span className={`fate fate-placed p${fate.place}`}><Medal />{fate.place === 2 ? t('Runner-up') : fate.place === 3 ? t('Third place') : t('Fourth place')}</span>;
   if (fate.kind === 'dq') return <span className="fate fate-dq"><Ban />{t('Disqualified')}</span>;
-  if (fate.kind === 'out') return <span className="fate fate-out">{fate.match ? t('Out in {r}', { r: roundName(fate.stage, fate.match.bracket, fate.match.round, t) }) : t('Eliminated in {s}', { s: fate.stage.name })}</span>;
+  if (fate.kind === 'out') return <span className="fate fate-out">{fate.match ? t('Out in {r}', { r: oneLang(roundName(fate.stage, fate.match.bracket, fate.match.round, t), lang) }) : t('Eliminated in {s}', { s: fate.stage.name })}</span>;
   if (fate.kind === 'alive') return <span className="fate fate-alive"><ShieldCheck />{t('Still in the race')}</span>;
   return <span className="fate fate-out">{t('Registered')}</span>;
 }
@@ -68,8 +72,8 @@ export function TeamsPage() {
                   <FateChip fate={fate} />
                 </div>
                 <div className="record">
-                  <span><b className="num">{s.mw}–{s.ml}</b>{t('matches')}</span>
-                  <span><b className="num">{s.gw}–{s.gl}</b>{t('maps')}</span>
+                  <span><b className="num" dir="ltr">{s.mw}–{s.ml}</b>{t('matches')}</span>
+                  <span><b className="num" dir="ltr">{s.gw}–{s.gl}</b>{t('maps')}</span>
                   <span><b className={`num ${s.rd > 0 ? 'pos' : s.rd < 0 ? 'neg' : ''}`} dir="ltr">{s.rd > 0 ? '+' : ''}{s.rd}</b>{t('rounds')}</span>
                 </div>
               </Link>
@@ -100,8 +104,8 @@ export function TeamsPage() {
                     <td className="c num">{s.mp}</td>
                     <td className="c num"><b>{s.mw}</b>–{s.ml}</td>
                     <td className="c num">{s.winRate == null ? '—' : `${s.winRate}%`}</td>
-                    <td className="c num">{s.gw}–{s.gl}</td>
-                    <td className="c num">{s.rw}–{s.rl}</td>
+                    <td className="c num" dir="ltr">{s.gw}–{s.gl}</td>
+                    <td className="c num" dir="ltr">{s.rw}–{s.rl}</td>
                     <td className={`c num ${s.rd > 0 ? 'pos' : s.rd < 0 ? 'neg' : ''}`}><bdi dir="ltr">{s.rd > 0 ? '+' : ''}{s.rd}</bdi></td>
                     <td><div className="form-pips">{s.form.map((f, k) => <i key={k} className={f}>{t(f)}</i>)}</div></td>
                     <td><FateChip fate={fate} /></td>
@@ -121,7 +125,7 @@ function StatTile({ k, v, s, w, l }) {
   return (
     <div className="stat">
       <div className="k">{k}</div>
-      <div className="v num">{v}</div>
+      <div className="v num" dir="ltr">{v}</div>
       {s && <div className="s">{s}</div>}
       {total > 0 && <div className="bar-split"><i className="w" style={{ width: `${(w / total) * 100}%` }} /><i className="l" style={{ width: `${(l / total) * 100}%` }} /></div>}
     </div>
@@ -174,7 +178,7 @@ export function TeamPage({ id }) {
                     <tr key={mid}>
                       <td><span className="row" style={{ '--gap': '8px' }}><MapIcon size={16} color="var(--gold-lo)" />{mapName(settings, mid)}</span></td>
                       <td className="c num"><b>{e.w}</b>–{e.l}</td>
-                      <td className="c num">{e.rw}–{e.rl}</td>
+                      <td className="c num" dir="ltr">{e.rw}–{e.rl}</td>
                       <td className={`c num ${e.rw - e.rl > 0 ? 'pos' : e.rw - e.rl < 0 ? 'neg' : ''}`}><bdi dir="ltr">{e.rw - e.rl > 0 ? '+' : ''}{e.rw - e.rl}</bdi></td>
                     </tr>
                   ))}
