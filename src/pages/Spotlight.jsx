@@ -8,10 +8,10 @@ import { useData, roundName, mapName } from '../lib/data.jsx';
 import { Link } from '../lib/router.jsx';
 import { TeamLogo } from '../components/brand.jsx';
 import { matchHref } from '../components/matches.jsx';
-import { FinalStandings, standingsOf } from '../components/standings.jsx';
+import { standingsOf } from '../components/standings.jsx';
 import { KillBoard, useKills } from '../components/killboard.jsx';
 import { fmtDate } from '../lib/time.js';
-import { Trophy, Crown, X, Swords, MapIcon, Target, Zap, Flag, CalendarDays, Ban, Users, Layers } from '../icons.js';
+import { Trophy, Crown, Crosshair, X, Swords, MapIcon, Target, Zap, Flag, CalendarDays, Ban, Users, Layers } from '../icons.js';
 
 const winIdx = (m) => (m.winner === 0 || m.winner === 1 ? m.winner : null);
 const played = (m) => m.status === 'done' && !m.ghost && winIdx(m) != null;
@@ -75,6 +75,7 @@ export default function Stats() {
   const kills = useKills();
   const [zoom, setZoom] = useState(null);
   const [sort, setSort] = useState('place');
+  const [tab, setTab] = useState('overview');
   useEffect(() => {
     if (!zoom) return undefined;
     const k = (e) => e.key === 'Escape' && setZoom(null);
@@ -115,6 +116,16 @@ export default function Stats() {
   ].filter(Boolean);
   const Th = ({ k, children }) => <th><button type="button" className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{children}</button></th>;
 
+  const champ = teamById.get(champId);
+  const fin = st.matches.find((m) => m.bracket === 'W' && m.round === Math.max(...st.matches.filter((x) => x.bracket === 'W').map((x) => x.round)));
+  const finSc = fin?.result?.score; const finI = fin ? fin.slots.findIndex((x) => x.team === champId) : -1;
+  const finOpp = fin && finI > -1 ? teamById.get(fin.slots[1 - finI].team) : null;
+  const mvpTeam = kills?.mvp ? state.teams.find((x) => x.name === kills.mvp.team) : null;
+  const TABS = [['overview', t('Overview')], ['teams', t('Teams')], ['players', t('Players')], ['maps', t('Maps')], ['gallery', t('Gallery')]];
+  const Tile = ({ x }) => (
+    <div className="spot-stat"><span className="k"><x.icon size={14} />{x.k}</span><span className="v num">{x.teams?.map((id) => <TeamLogo key={id} team={teamById.get(id)} size={26} />)}{x.v}</span>{x.sub && <span className="sub">{x.sub}</span>}</div>
+  );
+
   return (
     <div className="wrap spot" style={{ paddingTop: 34, paddingBottom: 80 }}>
       <div className="kol-head">
@@ -125,141 +136,136 @@ export default function Stats() {
         </div>
       </div>
 
-      <nav className="stat-nav" aria-label={t('Sections')}>
-        {[['standings', t('Final standings')], ['teams', t('Teams')], ['players', t('Players')], ['maps', t('Maps')], ['gallery', t('Gallery')]].map(([id, label]) => (
-          <button key={id} type="button" onClick={() => document.getElementById(`sp-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{label}</button>
-        ))}
-      </nav>
+      <div className="stat-tabs" role="tablist">
+        {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}
+      </div>
 
-      <div id="sp-standings" className="stat-part">
-        <div className="stat-part-title">{t('Final standings')}</div>
-      <FinalStandings st={st} title={false} mvp={false} />
-
-      {road.length > 0 && (
-        <section className="section">
-          <div className="section-head"><h2 className="section-title">{t("Champion's road")}</h2></div>
-          <div className="spot-road" style={{ maxWidth: 640 }}>
-            <div className="spot-road-head"><TeamLogo team={teamById.get(champId)} size={40} /><b>{name(champId)}</b><Crown size={18} color="var(--gold)" /></div>
-            {road.map((m) => {
-              const i = m.slots.findIndex((x) => x.team === champId); const opp = teamById.get(m.slots[1 - i].team); const sc = m.result?.score || [0, 0];
-              return (
-                <Link key={m.id} to={matchHref(st, m)} className="spot-road-row">
-                  <span className="r">{rn(m.bracket, m.round)}</span>
-                  <span className="o"><TeamLogo team={opp} size={22} />{opp?.name}</span>
-                  <span className="s num" dir="ltr">{sc[i]} - {sc[1 - i]}</span>
-                </Link>
-              );
-            })}
+      {tab === 'overview' && (
+        <>
+          <div className="ov-heroes">
+            {champ && (
+              <Link to={`/teams/${champ.id}`} className="ov-card champ">
+                <span className="ov-label"><Crown size={15} />{t('Champions')}</span>
+                <TeamLogo team={champ} size={84} />
+                <b>{champ.name}</b>
+                {finSc && finOpp && <span className="ov-sub num" dir="auto">{t('Final')}: {finSc[finI]} – {finSc[1 - finI]} {t('vs')} {finOpp.name}</span>}
+              </Link>
+            )}
+            {kills?.mvp && (
+              <button type="button" className="ov-card mvp" onClick={() => setTab('players')}>
+                <span className="ov-label"><Crosshair size={15} />MVP</span>
+                <TeamLogo team={mvpTeam} size={84} />
+                <b>{kills.mvp.name}</b>
+                <span className="ov-sub num">{kills.mvp.team} · {kills.mvp.kills} {t('kills')}</span>
+              </button>
+            )}
           </div>
-        </section>
+          <section className="section">
+            <div className="section-head"><h2 className="section-title">{t('In numbers')}</h2></div>
+            <div className="spot-stats">{tiles.map((x, i) => <Tile key={i} x={x} />)}</div>
+          </section>
+          <section className="section">
+            <div className="section-head"><h2 className="section-title">{t('Records')}</h2></div>
+            <div className="spot-stats">{records.map((x, i) => <Tile key={i} x={x} />)}</div>
+          </section>
+        </>
       )}
 
-      </div>
+      {tab === 'teams' && (
+        <>
+          <section className="section">
+            <p className="muted" style={{ margin: '0 0 12px', fontSize: 13.5 }}>{t('Final placement and each team\'s record. Tap a column to sort.')}</p>
+            <div className="stat-table-wrap">
+              <table className="stat-table">
+                <thead><tr>
+                  <Th k="place">#</Th><th className="tl">{t('Team')}</th>
+                  <Th k="mw">{t('Matches')}</Th><Th k="gw">{t('Maps')}</Th><Th k="rw">{t('Rounds')}</Th><Th k="diff">+/-</Th>
+                </tr></thead>
+                <tbody>
+                  {teamRows.map((x) => (
+                    <tr key={x.id} className={x.id === champId ? 'champ' : ''}>
+                      <td className="num" dir="ltr">{placeOf.get(x.id)?.place ?? '—'}</td>
+                      <td className="tl"><Link to={`/teams/${x.id}`} className="stat-team"><TeamLogo team={teamById.get(x.id)} size={24} />{name(x.id)}{x.id === champId && <Crown size={14} color="var(--gold)" />}</Link></td>
+                      <td className="num" dir="ltr">{x.mw}–{x.ml}{x.ff ? <small> ({t('forfeit')})</small> : null}</td>
+                      <td className="num" dir="ltr">{x.gw}–{x.gl}</td>
+                      <td className="num" dir="ltr">{x.maps ? `${x.rw}–${x.rl}` : '—'}</td>
+                      <td dir="ltr" className={`num ${x.diff > 0 ? 'pos' : x.diff < 0 ? 'neg' : ''}`}>{x.maps ? (x.diff > 0 ? `+${x.diff}` : x.diff) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="muted" style={{ margin: '10px 0 0', fontSize: 12.5 }}>{t('Rounds count from the Round of 16, the first round with map scores.')}</p>
+          </section>
+          {road.length > 0 && (
+            <section className="section">
+              <div className="section-head"><h2 className="section-title">{t("Champion's road")}</h2></div>
+              <div className="spot-road" style={{ maxWidth: 640 }}>
+                <div className="spot-road-head"><TeamLogo team={champ} size={40} /><b>{name(champId)}</b><Crown size={18} color="var(--gold)" /></div>
+                {road.map((m) => {
+                  const i = m.slots.findIndex((x) => x.team === champId); const opp = teamById.get(m.slots[1 - i].team); const sc = m.result?.score || [0, 0];
+                  return (
+                    <Link key={m.id} to={matchHref(st, m)} className="spot-road-row">
+                      <span className="r">{rn(m.bracket, m.round)}</span>
+                      <span className="o"><TeamLogo team={opp} size={22} />{opp?.name}</span>
+                      <span className="s num" dir="ltr">{sc[i]} - {sc[1 - i]}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
-      <div id="sp-teams" className="stat-part">
-        <div className="stat-part-title">{t('Teams')}</div>
-      <section className="section">
-        <div className="section-head"><h2 className="section-title">{t('In numbers')}</h2></div>
-        <div className="spot-stats">
-          {tiles.map((x, i) => (
-            <div key={i} className="spot-stat"><span className="k"><x.icon size={14} />{x.k}</span><span className="v num">{x.v}</span>{x.sub && <span className="sub">{x.sub}</span>}</div>
-          ))}
-        </div>
-      </section>
+      {tab === 'players' && <section className="section"><div className="section-head"><h2 className="section-title">{t('Top kills')}</h2></div><KillBoard kills={kills} /></section>}
 
-      <section className="section">
-        <div className="section-head"><h2 className="section-title">{t('Every team')}</h2></div>
-        <p className="muted" style={{ margin: '-6px 0 12px', fontSize: 13.5 }}>{t('Tap a column to sort. Rounds count from the Round of 16, the first round with map scores.')}</p>
-        <div className="stat-table-wrap">
-          <table className="stat-table">
-            <thead><tr>
-              <Th k="place">#</Th><th className="tl">{t('Team')}</th>
-              <Th k="mw">{t('Matches')}</Th><Th k="gw">{t('Maps')}</Th><Th k="rw">{t('Rounds')}</Th><Th k="diff">+/-</Th>
-            </tr></thead>
-            <tbody>
-              {teamRows.map((x) => (
-                <tr key={x.id} className={x.id === champId ? 'champ' : ''}>
-                  <td className="num" dir="ltr">{placeOf.get(x.id)?.place ?? '—'}</td>
-                  <td className="tl"><Link to={`/teams/${x.id}`} className="stat-team"><TeamLogo team={teamById.get(x.id)} size={24} />{name(x.id)}</Link></td>
-                  <td className="num" dir="ltr">{x.mw}–{x.ml}{x.ff ? <small> ({t('forfeit')})</small> : null}</td>
-                  <td className="num" dir="ltr">{x.gw}–{x.gl}</td>
-                  <td className="num" dir="ltr">{x.maps ? `${x.rw}–${x.rl}` : '—'}</td>
-                  <td dir="ltr" className={`num ${x.diff > 0 ? 'pos' : x.diff < 0 ? 'neg' : ''}`}>{x.maps ? (x.diff > 0 ? `+${x.diff}` : x.diff) : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="section-head"><h2 className="section-title">{t('Records')}</h2></div>
-        <div className="spot-stats">
-          {records.map((x, i) => (
-            <div key={i} className="spot-stat"><span className="k"><x.icon size={14} />{x.k}</span><span className="v num">{x.teams?.map((id) => <TeamLogo key={id} team={teamById.get(id)} size={26} />)}{x.v}</span>{x.sub && <span className="sub">{x.sub}</span>}</div>
-          ))}
-        </div>
-      </section>
-
-      </div>
-
-      <div id="sp-players" className="stat-part">
-        <div className="stat-part-title">{t('Players')}</div>
-      <KillBoard kills={kills} />
-
-      </div>
-
-      <div id="sp-maps" className="stat-part">
-        <div className="stat-part-title">{t('Maps')}</div>
-      {S.maps.length > 0 && (
-        <section className="section">
-          <div className="section-head"><h2 className="section-title">{t('Map pool')}</h2></div>
-          <div className="stat-maps">
-            {S.maps.map((M) => {
-              const mp = (s.maps || []).find((x) => x.id === M.id);
-              return (
-                <div key={M.id} className="stat-map">
-                  {mp?.image ? <img src={mp.image} alt="" /> : <span className="ph"><MapIcon /></span>}
-                  <div className="stat-map-body">
-                    <b>{mapName(s, M.id)}</b>
-                    <div className="stat-map-nums">
-                      <span><em className="num">{M.played}</em>{t('times played')}</span>
-                      <span><em className="num">{(M.rounds / M.played).toFixed(1)}</em>{t('rounds per map')}</span>
-                      <span><em className="num">{M.flawless}</em>{t('7–0 maps')}</span>
-                      <span><em className="num">{M.ot}</em>{t('overtime')}</span>
+      {tab === 'maps' && (
+        <>
+          {S.maps.length > 0 && (
+            <section className="section">
+              <div className="section-head"><h2 className="section-title">{t('Map pool')}</h2></div>
+              <div className="stat-maps">
+                {S.maps.map((M) => {
+                  const mp = (s.maps || []).find((x) => x.id === M.id);
+                  return (
+                    <div key={M.id} className="stat-map">
+                      {mp?.image ? <img src={mp.image} alt="" /> : <span className="ph"><MapIcon /></span>}
+                      <div className="stat-map-body">
+                        <b>{mapName(s, M.id)}</b>
+                        <div className="stat-map-nums">
+                          <span><em className="num">{M.played}</em>{t('times played')}</span>
+                          <span><em className="num">{(M.rounds / M.played).toFixed(1)}</em>{t('rounds per map')}</span>
+                          <span><em className="num">{M.flawless}</em>{t('7–0 maps')}</span>
+                          <span><em className="num">{M.ot}</em>{t('overtime')}</span>
+                        </div>
+                        <span className="stat-bar"><i style={{ width: `${(M.played / S.mapsWithScore) * 100}%` }} /></span>
+                      </div>
                     </div>
-                    <span className="stat-bar"><i style={{ width: `${(M.played / S.mapsWithScore) * 100}%` }} /></span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          <section className="section">
+            <div className="section-head"><h2 className="section-title">{t('Round by round')}</h2></div>
+            <div className="stat-table-wrap">
+              <table className="stat-table">
+                <thead><tr><th className="tl">{t('Round')}</th><th>{t('Matches')}</th><th>{t('Maps')}</th><th>{t('Rounds')}</th></tr></thead>
+                <tbody>{S.rounds.map((R) => (
+                  <tr key={`${R.bracket}${R.round}`}><td className="tl">{rn(R.bracket, R.round)}</td><td className="num">{R.matches}</td><td className="num">{R.maps}</td><td className="num">{R.rounds || '—'}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
 
-      <section className="section">
-        <div className="section-head"><h2 className="section-title">{t('Round by round')}</h2></div>
-        <div className="stat-table-wrap">
-          <table className="stat-table">
-            <thead><tr><th className="tl">{t('Round')}</th><th>{t('Matches')}</th><th>{t('Maps')}</th><th>{t('Rounds')}</th></tr></thead>
-            <tbody>{S.rounds.map((R) => (
-              <tr key={`${R.bracket}${R.round}`}><td className="tl">{rn(R.bracket, R.round)}</td><td className="num" dir="ltr">{R.matches}</td><td className="num" dir="ltr">{R.maps}</td><td className="num" dir="ltr">{R.rounds || '—'}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-      </section>
-
-      </div>
-
-      <div id="sp-gallery" className="stat-part">
-        <div className="stat-part-title">{t('Gallery')}</div>
-      {banners.length > 0 && (
+      {tab === 'gallery' && banners.length > 0 && (
         <section className="section">
           <div className="spot-gallery">{banners.map((b) => <button key={b.id} type="button" className="spot-banner" onClick={() => setZoom(b)}><img src={b.image} alt="" loading="lazy" /></button>)}</div>
         </section>
       )}
-
-      </div>
 
       {zoom && (
         <div className="kol-modal" role="dialog" aria-modal="true" onClick={() => setZoom(null)}>

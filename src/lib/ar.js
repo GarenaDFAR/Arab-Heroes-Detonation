@@ -1030,6 +1030,8 @@ export const AR = {
   'Kills from every map, preliminaries to the final.': 'القتلات من كل الخرائط، من التمهيدي حتى النهائي.',
   'Sections': 'الأقسام',
   'Every team': 'كل الفرق',
+  'Final placement and each team\'s record. Tap a column to sort.': 'الترتيب النهائي وسجل كل فريق. اضغط على عمود للترتيب.',
+  'Rounds count from the Round of 16, the first round with map scores.': 'الجولات محسوبة من دور الـ16، أول دور سُجّلت نتائج خرائطه.',
 };
 
 /* A value can be a plural object { by?, zero?, one, two, few, many, other }.
