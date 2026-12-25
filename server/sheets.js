@@ -637,7 +637,8 @@ export function parseMapsTab(values) {
     const vsIdx = c.findIndex((x) => /\sVS\s/i.test(` ${x} `));
     if (vsIdx < 0) {
       // A heading starts a new section: its day ("اليوم الرابع") or date ("12/22", "Dec 22"); none → no time from this tab.
-      const isHeading = c.filter(Boolean).length === 1 && /الدور|ربع|نصف|النهائي|نهائي|التمهيدي|اليوم|round|quarter|semi|final|day/i.test(line) && !/^المباراة\s/.test(line);
+      // a stray letter or two typed next to the heading ("D") does not stop it being a heading
+      const isHeading = c.filter((x) => x && x.trim().length > 2).length === 1 && /الدور|ربع|نصف|النهائي|نهائي|التمهيدي|اليوم|round|quarter|semi|final|day/i.test(line) && !/^المباراة\s/.test(line);
       if (isHeading) { day = dm ? (DAY_WORDS[dm[1]] ?? (Number(dm[1]) || null)) : null; date = parseDay(line); heading = line; }
       continue;
     }
