@@ -141,7 +141,10 @@ try {
 
   // KOL videos from the "Tournament content" tab → static-site/kols.json, with TikTok covers saved beside it
   // (TikTok's own cover links expire, so they are downloaded once). Never blocks the rest of the refresh.
-  try {
+  // A list marked "locked" (loaded from another sheet by hand) is left alone.
+  const kolsLocked = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'static-site', 'kols.json'), 'utf8')).locked === true; } catch { return false; } })();
+  if (kolsLocked) console.log('KOL videos: kols.json is locked, not refreshed from the Tournament content tab.');
+  else try {
     const contentValues = await fetchTabById(process.env.SHEET_CONTENT_GID || '1252789846');
     if (contentValues) {
       const { videos, warnings } = parseContentTab(contentValues);
