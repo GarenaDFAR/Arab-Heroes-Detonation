@@ -27,6 +27,36 @@
       "match": "3P",
       "title": "المركز الثالث",
       "titleEn": "Third place"
+    },
+    {
+      "id": "thanks-staff",
+      "image": "spotlight/thanks-staff.webp",
+      "title": "شكراً لفريق الإشراف",
+      "titleEn": "Thanks to the staff"
+    },
+    {
+      "id": "thanks",
+      "image": "spotlight/thanks.webp",
+      "title": "شكراً لكم",
+      "titleEn": "Thank you"
+    },
+    {
+      "id": "teams",
+      "image": "spotlight/teams.webp",
+      "title": "الفرق المشاركة",
+      "titleEn": "Participating teams"
+    },
+    {
+      "id": "prizes",
+      "image": "spotlight/prizes.webp",
+      "title": "الجوائز",
+      "titleEn": "Prizes"
+    },
+    {
+      "id": "announcement",
+      "image": "spotlight/announcement.webp",
+      "title": "بطولة أبطال العرب",
+      "titleEn": "Tournament announcement"
     }
   ]
 }
